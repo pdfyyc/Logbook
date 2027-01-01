@@ -193,8 +193,13 @@ export interface Qualification {
 
 export type QualificationDraft = Omit<Qualification, "id">;
 
+/** The permit or licence held, which decides what currency means for the
+ *  pilot. "" = not recorded, so privileges must not be assumed. */
+export type LicenceHeld = "" | "student-permit" | "licence" | "other-permit";
+
 export interface PilotProfile {
   pilotName: string;
+  licenceHeld?: LicenceHeld;
   homeAirport?: string;
   defaultRole?: Flight["myRole"];
   frequentInstructor?: string;

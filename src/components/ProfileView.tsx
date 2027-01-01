@@ -141,6 +141,21 @@ export function ProfileView({
               <option value="observer">Other / observer</option>
             </Select>
           </Field>
+          <Field label="Permit or licence held">
+            <Select
+              value={profile.licenceHeld ?? ""}
+              onChange={(e) =>
+                onUpdateProfile({
+                  licenceHeld: e.target.value as PilotProfile["licenceHeld"],
+                })
+              }
+            >
+              <option value="">Not set</option>
+              <option value="student-permit">Student Pilot Permit</option>
+              <option value="other-permit">Recreational or other permit</option>
+              <option value="licence">Private licence or higher</option>
+            </Select>
+          </Field>
           <Field label="Frequently used instructor">
             <Input
               value={profile.frequentInstructor ?? ""}

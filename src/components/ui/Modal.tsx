@@ -41,9 +41,9 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
             <X size={18} />
           </button>
         </div>
-        <div className="min-w-0 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className="min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
         {footer && (
-          <div className="flex max-h-[32vh] flex-wrap justify-end gap-2 overflow-y-auto border-t border-[var(--border)] px-4 py-3 sm:px-5">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--border)] px-4 py-3 sm:px-5">
             {footer}
           </div>
         )}

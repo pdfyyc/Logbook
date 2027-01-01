@@ -118,7 +118,7 @@ export function LogbookView({
           <option value="totalTime">Sort: duration</option>
         </Select>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <label className="cursor-pointer">
             <input
               type="file"

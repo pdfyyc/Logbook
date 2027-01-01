@@ -49,3 +49,6 @@ dist-ssr
 
 # Impeccable engine, downloaded on first use
 .claude/skills/impeccable/scripts/bin/
+
+# Per-person Claude Code settings
+.claude/settings.local.json

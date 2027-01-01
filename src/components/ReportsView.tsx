@@ -261,9 +261,9 @@ export function ReportsView({
                     creditedTimes(flight).totalTime,
                     creditedTimes(flight).pic,
                     creditedTimes(flight).sic,
-                    flight.dualReceived,
-                    flight.dualGiven,
-                    flight.crossCountry,
+                    creditedTimes(flight).dualReceived,
+                    creditedTimes(flight).dualGiven,
+                    creditedTimes(flight).crossCountry,
                     flight.night,
                     flight.actualInstrument + flight.simulatedInstrument,
                     (flight.dayTakeoffs ?? flight.dayLandings) +

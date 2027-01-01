@@ -172,8 +172,8 @@ export function aircraftFlightTime(
 }
 
 /** The flight-time figures one entry may add to a total. Role hours are capped
- * at aircraft time so a simulator session cannot add PIC, co-pilot or solo
- * time. Every total and printed row must go through this helper. */
+ * at aircraft time so a simulator session adds nothing to PIC, co-pilot, solo,
+ * dual or cross-country; it belongs under simulator time only. Every total and printed row must go through this helper. */
 export function creditedTimes(flight: Flight) {
   const totalTime = aircraftFlightTime(flight);
   return {
@@ -181,6 +181,9 @@ export function creditedTimes(flight: Flight) {
     pic: Math.min(flight.pic, totalTime),
     sic: Math.min(flight.sic, totalTime),
     solo: Math.min(flight.solo, totalTime),
+    dualReceived: Math.min(flight.dualReceived, totalTime),
+    dualGiven: Math.min(flight.dualGiven, totalTime),
+    crossCountry: Math.min(flight.crossCountry, totalTime),
   };
 }
 
@@ -203,9 +206,9 @@ export function addFlightToTotals(
   target.pic += credited.pic;
   target.sic += credited.sic;
   target.solo += credited.solo;
-  target.dualReceived += flight.dualReceived;
-  target.dualGiven += flight.dualGiven;
-  target.crossCountry += flight.crossCountry;
+  target.dualReceived += credited.dualReceived;
+  target.dualGiven += credited.dualGiven;
+  target.crossCountry += credited.crossCountry;
   target.night += flight.night;
   target.day +=
     flight.dayTime ??

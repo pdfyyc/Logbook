@@ -135,7 +135,7 @@ describe("authoritative flight totals", () => {
       ]),
     );
   });
-  it("never counts simulator time as total, PIC, co-pilot or solo time", () => {
+  it("counts a simulator session only as simulator time", () => {
     const session = flight("sim", {
       aircraftId: "sim",
       totalTime: 1.5,
@@ -144,6 +144,9 @@ describe("authoritative flight totals", () => {
       pic: 1.5,
       sic: 0,
       solo: 1.5,
+      dualReceived: 1.5,
+      dualGiven: 1.5,
+      crossCountry: 1.5,
       simTime: 1.5,
     });
     const flights = [flight("a"), session];
@@ -153,6 +156,9 @@ describe("authoritative flight totals", () => {
       pic: 1,
       sic: 0.5,
       solo: 0,
+      dualReceived: 0.5,
+      dualGiven: 0.2,
+      crossCountry: 1.2,
       simTime: 1.5,
     });
     expect(computeMonthlyFlying(flights, map)[0].totals.totalTime).toBe(2);

@@ -1,3 +1,4 @@
+import { aircraftFlightTime } from "./flightTotals";
 import type { Aircraft, Flight, PilotProfile } from "../types";
 
 export type RequirementUnit = "hours" | "count";
@@ -67,11 +68,6 @@ const picCrossCountry = (fl: Flight[]) =>
 const instrumentTime = (f: Flight) =>
   f.actualInstrument + f.simulatedInstrument;
 
-/** `simTime` is entered as a subset of the entry's total time. It is removed
- * here so an FTD/simulator entry cannot inflate an ATPL flight-time figure.
- * This is deliberately conservative until simulator/device details are
- * modelled separately. */
-const aircraftFlightTime = (f: Flight) => Math.max(0, f.totalTime - f.simTime);
 const isAeroplane = (f: Flight, aircraftById?: Map<string, Aircraft>) =>
   Boolean(
     aircraftById?.get(f.aircraftId)?.category.startsWith("A") &&

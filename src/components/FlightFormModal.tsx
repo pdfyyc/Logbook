@@ -194,12 +194,11 @@ export function FlightFormModal({ aircraft, flights, profile, initial, initialDr
       wide
       footer={
         <>
-          {!initial && <Button variant="ghost" onClick={() => { if (window.confirm("Discard this unfinished flight draft?")) { saveFlightDraftMetadata(); dispatch({ type: "replace", draft: freshDraft }); setDraftDecisionPending(false) } }}>Discard draft</Button>}
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onClose}>
             Cancel
           </Button>
-          {!initial && <Button variant="secondary" disabled={submitting || draftDecisionPending} onClick={() => submit(false)}>Save and add another</Button>}
-          <Button disabled={submitting || draftDecisionPending} onClick={() => submit(true)}>
+          {!initial && <Button variant="secondary" className="flex-1 whitespace-nowrap sm:flex-none" disabled={submitting || draftDecisionPending} onClick={() => submit(false)}>Save and add another</Button>}
+          <Button className="order-first w-full sm:order-none sm:w-auto" disabled={submitting || draftDecisionPending} onClick={() => submit(true)}>
             {submitting ? "Saving…" : mode === "edit" ? "Save amendment" : mode === "duplicate" ? "Save duplicate" : "Save flight"}
           </Button>
         </>
@@ -366,6 +365,7 @@ export function FlightFormModal({ aircraft, flights, profile, initial, initialDr
       )}
 
       {warnings.length > 0 && <div id="flight-save-warnings" role="alert" tabIndex={-1} className={`mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-600 outline-none focus:ring-2 focus:ring-amber-500 ${attemptedSave ? "ring-2 ring-amber-500" : ""}`}><strong>{attemptedSave ? "Flight not saved — resolve these items:" : "Before saving:"}</strong><ul className="mt-1 list-disc pl-4">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
+      {!initial && <div className="mt-3 flex justify-end"><Button variant="ghost" onClick={() => { if (window.confirm("Discard this unfinished flight draft?")) { saveFlightDraftMetadata(); dispatch({ type: "replace", draft: freshDraft }); setDraftDecisionPending(false) } }}>Discard draft</Button></div>}
     </Modal>
   )
 }

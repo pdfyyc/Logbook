@@ -3,6 +3,8 @@ import { BarChart3, Printer, Search } from "lucide-react";
 import type { Aircraft, Flight, PilotProfile } from "../types";
 import {
   calculateFlightTotals,
+  creditedTimes,
+  describeDuration,
   computeMonthlyFlying,
   type DateRangePreset,
   type TotalsGroup,
@@ -256,12 +258,12 @@ export function ReportsView({
                     {flight.from}–{flight.to}
                   </td>
                   {[
-                    flight.totalTime,
-                    flight.pic,
-                    flight.sic,
-                    flight.dualReceived,
-                    flight.dualGiven,
-                    flight.crossCountry,
+                    creditedTimes(flight).totalTime,
+                    creditedTimes(flight).pic,
+                    creditedTimes(flight).sic,
+                    creditedTimes(flight).dualReceived,
+                    creditedTimes(flight).dualGiven,
+                    creditedTimes(flight).crossCountry,
                     flight.night,
                     flight.actualInstrument + flight.simulatedInstrument,
                     (flight.dayTakeoffs ?? flight.dayLandings) +
@@ -276,6 +278,8 @@ export function ReportsView({
                     </td>
                   ))}
                   <td className="max-w-48 border border-black p-1">
+                    {flight.simTime > 0 &&
+                      `Simulator ${formatHours(flight.simTime)} h. `}
                     {flight.remarks}
                   </td>
                 </tr>
@@ -347,7 +351,7 @@ export function ReportsView({
                   {aircraftById.get(flight.aircraftId)?.tailNumber ?? "Unknown"}{" "}
                   · {flight.from} → {flight.to}
                 </span>
-                <span>{formatHours(flight.totalTime)}h</span>
+                <span>{describeDuration(flight)}h</span>
               </button>
             ))}
           </div>
@@ -405,7 +409,9 @@ function GroupReport({
               onClick={() => onInspect(group.flightIds)}
             >
               <Search size={13} />
-              {formatHours(group.totals.totalTime)}h
+              {group.totals.simTime > 0 && group.totals.totalTime === 0
+                ? `${formatHours(group.totals.simTime)}h sim`
+                : `${formatHours(group.totals.totalTime)}h`}
             </button>
           </Card>
         ))}

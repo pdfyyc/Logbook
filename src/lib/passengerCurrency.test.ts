@@ -21,4 +21,25 @@ describe("passenger currency takeoff and landing synchronization", () => {
     const items = computeCarsCurrency([flight({ dayLandings: 5 })], defaultPilotProfile, new Map([[aircraft.id, aircraft]]), new Date("2026-08-30T12:00:00Z"))
     expect(items.find((item) => item.id === "passenger-day-amel")?.current).toBe(true)
   })
+
+  const flown = [flight({ dayLandings: 5 })]
+  const byId = new Map([[aircraft.id, aircraft]])
+  const at = new Date("2026-08-30T12:00:00Z")
+
+  it("never tells a student permit holder they are current for passengers", () => {
+    for (const held of [{ licenceHeld: "student-permit" as const }, { medicalPrivilege: "spp" as const }]) {
+      const items = computeCarsCurrency(flown, { ...defaultPilotProfile, ...held }, byId, at)
+      const passenger = items.filter((item) => item.id.startsWith("passenger"))
+      expect(passenger).toHaveLength(1)
+      expect(passenger[0]).toMatchObject({ current: false, level: "red", statusText: "Not permitted" })
+      expect(items.some((item) => item.id.startsWith("ifr"))).toBe(false)
+    }
+  })
+
+  it("does not show green for passengers until the licence held is known", () => {
+    const day = (profile: object) => computeCarsCurrency(flown, { ...defaultPilotProfile, ...profile }, byId, at).find((item) => item.id === "passenger-day-amel")!
+    expect(day({})).toMatchObject({ level: "yellow", statusText: "Landings met" })
+    expect(day({ licenceHeld: "other-permit" }).level).toBe("yellow")
+    expect(day({ licenceHeld: "licence" })).toMatchObject({ level: "green", statusText: "Current" })
+  })
 })

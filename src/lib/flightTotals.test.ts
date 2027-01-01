@@ -3,6 +3,7 @@ import type { Aircraft, Flight } from "../types";
 import {
   calculateFlightTotals,
   computeMonthlyFlying,
+  describeDuration,
   resolveDateRange,
 } from "./flightTotals";
 
@@ -121,14 +122,48 @@ describe("authoritative flight totals", () => {
       map,
     );
     expect(
-      result.byCategory.map((group) => [group.key, group.totals.totalTime]),
+      result.byCategory.map((group) => [
+        group.key,
+        group.totals.totalTime,
+        group.totals.simTime,
+      ]),
     ).toEqual(
       expect.arrayContaining([
-        ["single-engine-aeroplane", 2],
-        ["multi-engine-aeroplane", 3],
-        ["simulator-ftd", 1],
+        ["single-engine-aeroplane", 2, 0],
+        ["multi-engine-aeroplane", 3, 0],
+        ["simulator-ftd", 0, 1],
       ]),
     );
+  });
+  it("counts a simulator session only as simulator time", () => {
+    const session = flight("sim", {
+      aircraftId: "sim",
+      totalTime: 1.5,
+      dayTime: 0,
+      night: 0,
+      pic: 1.5,
+      sic: 0,
+      solo: 1.5,
+      dualReceived: 1.5,
+      dualGiven: 1.5,
+      crossCountry: 1.5,
+      simTime: 1.5,
+    });
+    const flights = [flight("a"), session];
+    const { totals } = calculateFlightTotals(flights, map);
+    expect(totals).toMatchObject({
+      totalTime: 2,
+      pic: 1,
+      sic: 0.5,
+      solo: 0,
+      dualReceived: 0.5,
+      dualGiven: 0.2,
+      crossCountry: 1.2,
+      simTime: 1.5,
+    });
+    expect(computeMonthlyFlying(flights, map)[0].totals.totalTime).toBe(2);
+    expect(describeDuration(session)).toBe("1.5 sim");
+    expect(describeDuration(flight("a"))).toBe("2.0");
   });
   it("identifies unresolved relationships instead of inferring a category", () => {
     const result = calculateFlightTotals(

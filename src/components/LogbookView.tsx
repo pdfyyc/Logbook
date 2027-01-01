@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Aircraft, Flight } from "../types";
 import { formatHours } from "../lib/calc";
+import { describeDuration } from "../lib/flightTotals";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
 import { Input, Select } from "./ui/Field";
@@ -205,7 +206,7 @@ export function LogbookView({
                   <td
                     className={`px-3 py-2 text-right font-mono text-[var(--text)] ${f.voidedAt ? "line-through" : ""}`}
                   >
-                    {formatHours(f.totalTime)}
+                    {describeDuration(f)}
                   </td>
                   <td
                     className={`px-3 py-2 text-right font-mono text-[var(--text-muted)] ${f.voidedAt ? "line-through" : ""}`}

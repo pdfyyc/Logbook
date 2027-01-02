@@ -63,6 +63,24 @@ Do not "fix" these without understanding why they are this way.
   date**, rather than counting all logged hours. Counting pre-PPL time toward
   the 65-hour commercial block would overstate progress.
 
+- **Take-offs and landings start blank on a new flight.** They feed passenger
+  currency, so a default of 1 would claim landings nobody confirmed. Entries
+  logged as observer never count toward currency for the same reason.
+- **Simulator sessions get no PIC, solo, dual or cross-country time.** They
+  count only as simulator time. The one exception is the PPL total, which the
+  Standard lets include up to 5 simulator hours.
+
+## The look
+
+- Colours are variables in `src/index.css`. `--accent` is for text, icons and
+  lines; `--action` is for buttons with white text. The menu stays navy in
+  both themes. Dark is the default.
+- The flight form is a set of steps (`src/lib/flightSteps.ts`). Steps that
+  aren't open stay mounted and hidden, so nothing typed is lost. A failed save
+  opens the step that still needs something.
+- The ring around an hours figure is decoration and always full. Never use it
+  to suggest progress toward a licence or currency.
+
 ## Where things live
 
 | Path | What |

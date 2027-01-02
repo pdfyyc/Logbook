@@ -2,12 +2,14 @@ import type {
   Aircraft,
   Flight,
   InstructorClass,
+  LicenceHeld,
   MedicalPrivilege,
   PilotProfile,
   Qualification,
   QualificationKind,
 } from "../types";
 import { MEDICAL_PRIVILEGE_LABELS } from "../types";
+import { localCalendarDay } from "./dates";
 import { calculateFlightTotals, type FlightTotals } from "./flightTotals";
 
 export type Totals = FlightTotals;
@@ -28,7 +30,7 @@ export interface MonthTotals {
 
 export function computeMonthTotals(
   flights: Flight[],
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): MonthTotals {
   const monthKey = now.toISOString().slice(0, 7);
   const end = new Date(
@@ -522,7 +524,7 @@ function computeExpiryCurrencyItem(opts: ExpiryCurrencyOptions): CurrencyItem {
 
 export function computeMedicalCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const computed = computeMedicalValidity(profile);
   // A manually entered valid-to date always wins: the certificate itself, and
@@ -556,7 +558,7 @@ export function computeMedicalCurrency(
  *  which the log can't see — noted in the fix-it text rather than assumed. */
 export function computeFiveYearRecency(
   flights: Flight[],
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const WINDOW_DAYS = 365 * 5;
   const qualifying = flights
@@ -606,7 +608,7 @@ export function computeFiveYearRecency(
  *  previous 24 months, from a "recurrent-training" qualification. */
 export function computeRecurrentTrainingCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const latest = profile.qualifications
     .filter((q) => q.kind === "recurrent-training" && q.completedOn)
@@ -642,7 +644,7 @@ function latestInstrumentCheck(profile: PilotProfile): Qualification | null {
 // to, the 401.05(3.1) approach-recency item above.
 export function computeIfrRenewalCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const check = latestInstrumentCheck(profile);
   return computeExpiryCurrencyItem({
@@ -735,6 +737,65 @@ function computePassengerRecencyItems(
   });
 }
 
+/** The permit or licence to judge passenger carrying against. Falls back to
+ *  what the profile already implies. "ppl" is the default medical privilege,
+ *  so on its own it is not evidence that a licence is held. */
+export function resolveLicenceHeld(profile: PilotProfile): LicenceHeld {
+  if (profile.licenceHeld) return profile.licenceHeld;
+  switch (profile.medicalPrivilege) {
+    case "spp":
+      return "student-permit";
+    case "rpp":
+    case "ulp":
+      return "other-permit";
+    case "cpl-atpl":
+    case "cpl-atpl-single-pilot-pax":
+      return "licence";
+    default:
+      return profile.qualifications.some((q) => q.kind === "ppl-issued")
+        ? "licence"
+        : "";
+  }
+}
+
+/** CAR 401.19(1)(e): a student pilot permit holder may act as PIC only if no
+ *  passenger is carried, so landings never make them current for passengers.
+ *  Read from the Justice Laws text current to 2026-10-29. */
+const studentPassengerItem: CurrencyItem = {
+  id: "passenger-student-permit",
+  label: "Passenger-carrying",
+  citation: "CAR 401.19(1)(e)",
+  level: "red",
+  current: false,
+  statusText: "Not permitted",
+  detail: "A Student Pilot Permit does not allow you to carry passengers.",
+  fixIt:
+    "When your licence is issued, update Permit or licence held in your Profile.",
+  windowStart: null,
+  windowEnd: null,
+  qualifying: [],
+};
+
+/** Landings alone don't show that the pilot may carry passengers. Until the
+ *  profile says which licence is held, report the landings without claiming
+ *  the privilege. */
+function withoutPassengerClaim(
+  item: CurrencyItem,
+  held: LicenceHeld,
+): CurrencyItem {
+  if (!item.current) return item;
+  return {
+    ...item,
+    level: "yellow",
+    statusText: "Landings met",
+    fixIt: `${
+      held === "other-permit"
+        ? "Check that your permit allows passengers."
+        : "Add the permit or licence you hold in your Profile to confirm you may carry passengers."
+    } ${item.fixIt}`,
+  };
+}
+
 /** Computes every tracked CARs currency/recency item for the dashboard, in
  *  priority order: recency items derived from logged flights first, then
  *  expiry-based items (medical, IFR renewal, qualifications). */
@@ -742,7 +803,7 @@ export function computeCarsCurrency(
   flights: Flight[],
   profile: PilotProfile,
   aircraftById: Map<string, Aircraft> = new Map(),
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem[] {
   // A void is retained for the legal record, but must never contribute toward
   // a currency or recency claim.
@@ -754,13 +815,31 @@ export function computeCarsCurrency(
     return kind !== "simulator" && kind !== "ftd";
   });
   const items: CurrencyItem[] = [];
+  // An observer did not fly the take-offs, landings or approaches.
+  const flown = flights.filter((f) => f.myRole !== "observer");
 
-  items.push(...computePassengerRecencyItems(flights, aircraftById, now));
+  const held = resolveLicenceHeld(profile);
+  const student = held === "student-permit";
+  if (student) items.push(studentPassengerItem);
+  else {
+    const passenger = computePassengerRecencyItems(flown, aircraftById, now);
+    items.push(
+      ...(held === "licence"
+        ? passenger
+        : passenger.map((item) => withoutPassengerClaim(item, held))),
+    );
+  }
 
-  const latestCheck = latestInstrumentCheck(profile);
-  const graceUntil = latestCheck ? addMonths(latestCheck.completedOn, 6) : null;
-  items.push(computeIfrCurrencyItem(flights, now, graceUntil));
-  items.push(computeIfrRenewalCurrency(profile, now));
+  // Student permits are limited to VFR (CAR 401.19(1)(c) and (2)), so
+  // instrument recency would only be noise.
+  if (!student) {
+    const latestCheck = latestInstrumentCheck(profile);
+    const graceUntil = latestCheck
+      ? addMonths(latestCheck.completedOn, 6)
+      : null;
+    items.push(computeIfrCurrencyItem(flown, now, graceUntil));
+    items.push(computeIfrRenewalCurrency(profile, now));
+  }
 
   items.push(computeFiveYearRecency(flights, now));
   items.push(computeRecurrentTrainingCurrency(profile, now));

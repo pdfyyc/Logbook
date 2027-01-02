@@ -164,6 +164,12 @@ export function useLogbook() {
     );
   }
 
+  function restoreAircraft(id: string) {
+    setAircraft((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, archived: false } : a)),
+    );
+  }
+
   function addFlight(draft: FlightDraft): Flight {
     const created: Flight = { ...draft, id: newId() };
     setFlights((prev) => [...prev, created]);
@@ -458,6 +464,7 @@ export function useLogbook() {
     addAircraft,
     updateAircraft,
     deleteAircraft,
+    restoreAircraft,
     addFlight,
     updateFlight,
     voidFlight,

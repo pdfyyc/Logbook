@@ -53,9 +53,22 @@ compatibility.
 The Reports workspace uses `src/lib/flightTotals.ts` as the authoritative,
 read-only totals layer. It supports all-time, calendar-year, rolling, and custom
 ranges; role, aircraft-category, aircraft-type, registration, and monthly
-summaries; contributing-flight drill-down; and an original landscape print
-layout. Unknown or historical aircraft remain explicitly unresolved rather than
+summaries; contributing-flight drill-down; and the printed logbook below. Unknown or historical aircraft remain explicitly unresolved rather than
 being inferred from registration text.
+
+### Printed logbook
+
+`src/lib/printBook.ts` turns flights into the pages of a Canadian two-page
+logbook and `src/components/print/` draws them on US Letter, landscape. Totals
+are kept in whole tenths, so page, brought-forward and to-date figures add up.
+Flights before the chosen range are brought forward.
+
+- Simulator sessions fill only the Sim and approach columns.
+- A flight that mixes roles across day and night prints its total with `*` and
+  leaves the divided columns blank, because the record doesn't hold the split.
+- Text too long for its cell is shortened with `…` and printed whole on a "Full
+  entries" page.
+- Pilots can name up to three columns. They never count toward total time.
 
 Licence and rating progress rules live in `src/lib/licenseRequirements.ts`,
 separate from React. Each profile carries a concise Transport Canada Standard

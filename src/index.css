@@ -1,34 +1,49 @@
 @import "tailwindcss";
 
+/* Follow the in-app theme button, not the operating system setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
-  --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Montserrat Variable", system-ui, "Segoe UI", Roboto, sans-serif;
+  /* Hours use the same face with equal-width digits, so columns still line up. */
+  --font-mono: "Montserrat Variable", system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
+/* --accent colours text, icons and lines. --action fills buttons, and is dark
+   enough for white text in both themes. The menu stays navy in both. */
 :root {
-  --bg: #f5f7fa;
+  --bg: #eef3fb;
+  --bg-glow: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-inset: #eef1f6;
-  --border: #e2e5ec;
-  --text: #0f172a;
-  --text-muted: #5b6472;
-  --accent: #0369a1;
-  --accent-soft: #e0f2fe;
-  --brand-from: #0c4a6e;
-  --brand-to: #0369a1;
+  --bg-inset: #e9eff9;
+  --border: #cfdaec;
+  --text: #0a1b3d;
+  --text-muted: #4a5b7c;
+  --accent: #0a58c9;
+  --accent-soft: #dce9fd;
+  --action: #0f5fd3;
+  --ring: #2f86f0;
+  --ring-glow: rgba(47, 134, 240, 0.22);
+  --rail: #06122f;
+  --rail-text: #b4c3e0;
+  --rail-active: #7cc0ff;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #090c13;
-  --bg-elevated: #151b28;
-  --bg-inset: #10141f;
-  --border: #262e42;
-  --text: #f2f4f9;
-  --text-muted: #8b96ac;
-  --accent: #4f8ef7;
-  --accent-soft: rgba(79, 142, 247, 0.14);
-  --brand-from: #3b82f6;
-  --brand-to: #f97316;
+  --bg: #050d26;
+  --bg-glow: #15295c;
+  --bg-elevated: #0d1a3c;
+  --bg-inset: #081230;
+  --border: #25365f;
+  --text: #f3f6fd;
+  --text-muted: #a6b5d3;
+  --accent: #7cc0ff;
+  --accent-soft: rgba(90, 165, 255, 0.16);
+  --action: #1c69dd;
+  --ring: #66b5ff;
+  --ring-glow: rgba(88, 170, 255, 0.45);
+  --rail: #030919;
   color-scheme: dark;
 }
 
@@ -55,6 +70,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* A soft light across the page, fixed so it doesn't scroll with the content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(150deg, transparent 20%, var(--bg-glow) 50%, transparent 78%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(button, a, summary, [role="button"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 ::selection {
   background: var(--accent-soft);
 }
@@ -71,8 +106,10 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-.print-logbook {
-  display: none;
+.no-arrows::-webkit-inner-spin-button,
+.no-arrows::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 @media print {
@@ -80,13 +117,33 @@ input[type="number"] {
     size: landscape;
     margin: 10mm;
   }
+  /* The app scrolls inside a fixed-height page. Left in place, that cuts a
+     printout off after its first sheet. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  /* Otherwise the dark theme also paints the page margins. */
+  :root {
+    color-scheme: light !important;
+  }
+  html,
   body {
     background: white !important;
     color: black !important;
   }
+  body::before {
+    display: none !important;
+  }
+  #root > div {
+    padding: 0 !important;
+  }
   header,
   body > #root > div > nav,
   button,
+  [role="status"],
   .print\:hidden {
     display: none !important;
   }
@@ -103,19 +160,9 @@ input[type="number"] {
   main > div:has(.print-logbook) > * {
     display: none !important;
   }
-  .print-logbook {
+  /* Must outrank the rule above, which hides everything else on the page. */
+  main > div:has(.print-logbook) > .print-preview {
     display: block !important;
-  }
-  .print-logbook table {
-    break-inside: auto;
-  }
-  .print-logbook thead {
-    display: table-header-group;
-  }
-  .print-logbook tfoot {
-    display: table-footer-group;
-  }
-  .print-logbook tr {
-    break-inside: avoid;
+    margin: 0 !important;
   }
 }

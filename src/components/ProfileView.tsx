@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pencil, ShieldCheck, Trash2, Award, Plus } from "lucide-react";
 import type {
   Aircraft,
@@ -13,6 +14,7 @@ import {
   computeIfrRenewalCurrency,
   computeMedicalValidity,
 } from "../lib/calc";
+import { PageHeader } from "./ui/PageHeader";
 import { Card } from "./ui/Card";
 import { Field, Input, Select } from "./ui/Field";
 import { Badge } from "./ui/Badge";
@@ -63,6 +65,36 @@ function qualificationSummary(q: Qualification): string {
   }
 }
 
+/** Comma-separated names. Shows exactly what is typed until the field loses
+ *  focus, so spaces and commas aren't stripped mid-word. */
+function NameListInput({
+  names,
+  onChange,
+  placeholder,
+}: {
+  names: string[];
+  onChange: (names: string[]) => void;
+  placeholder: string;
+}) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <Input
+      value={typing ?? names.join(", ")}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        onChange(
+          e.target.value
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean),
+        );
+      }}
+      onBlur={() => setTyping(null)}
+      placeholder={placeholder}
+    />
+  );
+}
+
 interface Props {
   profile: PilotProfile;
   flights: Flight[];
@@ -94,11 +126,7 @@ export function ProfileView({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[var(--text)]">
-          Pilot profile
-        </h2>
-      </div>
+      <PageHeader title="Profile" />
 
       <Card className="flex items-center gap-4 p-4">
         <Avatar name={profile.pilotName || "Pilot"} size={52} />
@@ -141,6 +169,21 @@ export function ProfileView({
               <option value="observer">Other / observer</option>
             </Select>
           </Field>
+          <Field label="Permit or licence held">
+            <Select
+              value={profile.licenceHeld ?? ""}
+              onChange={(e) =>
+                onUpdateProfile({
+                  licenceHeld: e.target.value as PilotProfile["licenceHeld"],
+                })
+              }
+            >
+              <option value="">Not set</option>
+              <option value="student-permit">Student Pilot Permit</option>
+              <option value="other-permit">Recreational or other permit</option>
+              <option value="licence">Private licence or higher</option>
+            </Select>
+          </Field>
           <Field label="Frequently used instructor">
             <Input
               value={profile.frequentInstructor ?? ""}
@@ -151,17 +194,12 @@ export function ProfileView({
             />
           </Field>
           <Field label="Frequently used students">
-            <Input
-              value={(profile.frequentStudents ?? []).join(", ")}
-              onChange={(e) =>
-                onUpdateProfile({
-                  frequentStudents: e.target.value
-                    .split(",")
-                    .map((name) => name.trim())
-                    .filter(Boolean),
-                })
+            <NameListInput
+              names={profile.frequentStudents ?? []}
+              onChange={(frequentStudents) =>
+                onUpdateProfile({ frequentStudents })
               }
-              placeholder="Student names"
+              placeholder="Sam Roy, Jo Lee"
             />
           </Field>
         </div>

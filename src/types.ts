@@ -202,6 +202,8 @@ export type LicenceHeld = "" | "student-permit" | "licence" | "other-permit";
 
 export interface PilotProfile {
   pilotName: string;
+  /** First-time setup was finished or skipped, so it never shows again. */
+  setupDone?: boolean;
   licenceHeld?: LicenceHeld;
   homeAirport?: string;
   defaultRole?: Flight["myRole"];

@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react"
+import type { ComponentProps, ReactNode, SelectHTMLAttributes } from "react"
 
 interface FieldProps {
   label: string
@@ -20,7 +20,7 @@ export function Field({ label, children, className = "", error }: FieldProps) {
 const inputClass =
   "min-h-10 w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-base text-[var(--text)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] sm:text-sm"
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={`${inputClass} ${props.className ?? ""}`} />
 }
 

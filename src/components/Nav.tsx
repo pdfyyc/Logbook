@@ -7,6 +7,7 @@ import {
   Sun,
   UserCircle2,
 } from "lucide-react";
+import { APP_NAME } from "../lib/brand";
 
 export type Tab = "dashboard" | "logbook" | "aircraft" | "reports" | "profile";
 
@@ -34,7 +35,8 @@ export function Nav({ active, onChange, theme, onToggleTheme }: Props) {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--brand-from)] to-[var(--brand-to)] text-white">
               <Plane size={16} />
             </span>
-            Logbook
+            <span className="whitespace-nowrap sm:hidden lg:inline">{APP_NAME}</span>
+            <span className="hidden md:inline lg:hidden">Logbook</span>
           </div>
 
           <nav className="ml-2 hidden flex-1 items-center gap-1 sm:flex">

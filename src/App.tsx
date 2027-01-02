@@ -15,6 +15,7 @@ import { RestoreBackupModal } from "./components/RestoreBackupModal";
 import { CsvExportModal } from "./components/CsvExportModal";
 import { ImportBatchReviewModal } from "./components/ImportBatchReviewModal";
 import { ReportsView } from "./components/ReportsView";
+import { SetupScreen } from "./components/SetupScreen";
 import {
   previewFlightImport,
   type FlightImportWorkspace,
@@ -31,11 +32,20 @@ import { migrateBackup, type LogbookDocument } from "./lib/dataModel";
 import { downloadTextFile } from "./lib/csv";
 import type { Aircraft, Flight, FlightDraft, Qualification } from "./types";
 import { duplicateFlightDraft } from "./lib/flightEntryUx";
+import { needsSetup } from "./lib/setup";
 
 export default function App() {
   const store = useLogbook();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [theme, setTheme] = useState<"light" | "dark">(() => loadTheme());
+
+  // Decided once, so adding an aircraft during setup doesn't end it. A storage
+  // warning means existing data couldn't be read, which is not a new logbook.
+  const [setupOpen, setSetupOpen] = useState(
+    () =>
+      !store.storageWarning &&
+      needsSetup(store.aircraft, store.flights, store.profile),
+  );
 
   const [flightModal, setFlightModal] = useState<null | {
     editing?: Flight;
@@ -88,6 +98,11 @@ export default function App() {
     reader.readAsText(file);
   }
 
+  function finishSetup() {
+    store.updateProfile({ setupDone: true });
+    setSetupOpen(false);
+  }
+
   function selectAircraftForFlight(aircraft: Aircraft) {
     const resume = aircraftModal?.resumeFlight;
     if (resume?.draft)
@@ -111,6 +126,25 @@ export default function App() {
 
   return (
     <div className="min-h-full">
+      {setupOpen && !store.storageWarning && !store.multiTabConflict ? (
+        <SetupScreen
+          profile={store.profile}
+          theme={theme}
+          onToggleTheme={() =>
+            setTheme((t) => (t === "dark" ? "light" : "dark"))
+          }
+          onUpdateProfile={store.updateProfile}
+          onAddAircraft={store.addAircraft}
+          onUpdateAircraft={store.updateAircraft}
+          onImportFile={importFlightFile}
+          onRestoreFile={importJson}
+          onFinish={(next) => {
+            finishSetup();
+            if (next === "first-flight") setFlightModal({ mode: "create" });
+          }}
+        />
+      ) : (
+      <>
       <Nav
         active={tab}
         onChange={setTab}
@@ -243,6 +277,8 @@ export default function App() {
           </Button>
         </div>
       </main>
+      </>
+      )}
       {saveNotice && (
         <div
           role="status"
@@ -352,6 +388,7 @@ export default function App() {
           onClose={() => setFlightImportPreview(null)}
           onImport={(workspace, confirmedMismatch) => {
             const batch = store.commitImport(workspace, confirmedMismatch);
+            if (setupOpen) finishSetup();
             setFlightImportPreview(null);
             setTab("logbook");
             setSaveNotice(
@@ -380,6 +417,7 @@ export default function App() {
             try {
               const restored = restoreLogbookDocument(restorePreview.source);
               store.applyDocument(restored.document);
+              if (setupOpen) finishSetup();
               setRestorePreview(null);
             } catch (error) {
               window.alert(

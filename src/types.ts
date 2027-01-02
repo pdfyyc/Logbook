@@ -45,6 +45,9 @@ export interface Flight {
   dayLandings: number;
   nightLandings: number;
   approaches: number;
+  /** Optional type of each logged approach, in order. "" = not recorded.
+   *  Never longer than `approaches`, which stays the authoritative count. */
+  approachTypes?: string[];
   holds: number;
   simTime: number;
   remarks: string;

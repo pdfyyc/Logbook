@@ -1,4 +1,5 @@
 import type { Aircraft, Flight, FlightDraft, PilotProfile } from "../types"
+import { localIsoDate } from "./dates"
 
 export interface RouteShortcut { key: string; from: string; to: string; route: string; uses: number }
 
@@ -18,6 +19,59 @@ export function normalizeFlightPeople(draft: FlightDraft): FlightDraft {
     return true
   })
   return { ...draft, legalPicName, primaryCrewName, instructorName, passengers }
+}
+
+type PeopleFields = Required<Pick<FlightDraft, "legalPicName" | "primaryCrewName" | "primaryCrewRole" | "instructorName">>
+
+/** Who is normally in each seat for a role, from the pilot's own profile. */
+export function peopleForRole(role: FlightDraft["myRole"], profile: PilotProfile): PeopleFields {
+  const me = profile.pilotName
+  const instructor = profile.frequentInstructor ?? ""
+  switch (role) {
+    case "pic":
+    case "solo-student":
+      return { legalPicName: me, primaryCrewName: "", primaryCrewRole: "", instructorName: "" }
+    case "instructor":
+      return { legalPicName: me, primaryCrewName: profile.frequentStudents?.[0] ?? "", primaryCrewRole: "student", instructorName: me }
+    case "student":
+      return { legalPicName: instructor, primaryCrewName: me, primaryCrewRole: "student", instructorName: instructor }
+    case "copilot":
+      return { legalPicName: "", primaryCrewName: me, primaryCrewRole: "copilot", instructorName: "" }
+    default:
+      return { legalPicName: "", primaryCrewName: "", primaryCrewRole: "", instructorName: "" }
+  }
+}
+
+/** Name fields the form shows for each role. Anything hidden always follows
+ * the role, so a pilot can't save a name they can't see. */
+const visiblePeople: Partial<Record<NonNullable<FlightDraft["myRole"]>, Array<"legalPicName" | "primaryCrewName" | "instructorName">>> = {
+  pic: ["primaryCrewName"],
+  instructor: ["legalPicName", "primaryCrewName"],
+  student: ["legalPicName", "instructorName"],
+  copilot: ["legalPicName"],
+}
+
+/** People after a role change: keeps names the pilot typed when they still fit
+ * the new role, and refills everything that came from the previous role. */
+export function peopleAfterRoleChange(draft: FlightDraft, role: FlightDraft["myRole"], profile: PilotProfile): PeopleFields {
+  const before = peopleForRole(draft.myRole, profile)
+  const next = peopleForRole(role, profile)
+  const me = personKey(profile.pilotName)
+  for (const key of (role && visiblePeople[role]) || []) {
+    const typed = cleanPersonName(draft[key])
+    const wasVisible = Boolean(draft.myRole && visiblePeople[draft.myRole]?.includes(key)) || !draft.myRole
+    const followedInstructor = key === "legalPicName" && draft.myRole === "student" && typed === cleanPersonName(draft.instructorName)
+    if (!typed || !wasVisible || followedInstructor || typed === cleanPersonName(before[key]) || personKey(typed) === me) continue
+    next[key] = typed
+    if (key === "primaryCrewName" && role === "pic") next.primaryCrewRole = draft.primaryCrewRole ?? ""
+  }
+  return next
+}
+
+/** True once a draft holds something the pilot would miss. Opening and closing
+ * the form must not count as an unfinished flight. */
+export function isMeaningfulDraft(draft?: FlightDraft): boolean {
+  return Boolean(draft && (draft.totalTime > 0 || draft.to?.trim() || draft.route?.trim() || draft.remarks?.trim() || draft.passengers?.some((name) => name.trim())))
 }
 
 export function peopleConflicts(draft: FlightDraft): string[] {
@@ -63,10 +117,10 @@ export function recentRouteShortcuts(flights: Flight[], limit = 6): RouteShortcu
 
 export function duplicateFlightDraft(flight: Flight): FlightDraft {
   const { id: _id, voidedAt: _voidedAt, voidReason: _voidReason, amendments: _amendments, ...draft } = flight
-  return { ...draft, date: new Date().toISOString().slice(0, 10) }
+  return { ...draft, date: localIsoDate() }
 }
 
-export function newFlightDefaults(aircraft: Aircraft[], flights: Flight[], profile: PilotProfile, today = new Date().toISOString().slice(0, 10)): Partial<FlightDraft> {
+export function newFlightDefaults(aircraft: Aircraft[], flights: Flight[], profile: PilotProfile, today = localIsoDate()): Partial<FlightDraft> {
   const active = aircraft.filter((item) => !item.archived)
   const preferred = active.find((item) => item.defaultAircraft) ?? active[0]
   const airports = recentAirportSuggestions(flights, profile.homeAirport)

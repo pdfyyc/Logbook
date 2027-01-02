@@ -42,11 +42,13 @@ export default function App() {
     draft?: FlightDraft;
     mode?: "create" | "edit" | "duplicate";
     reviewSuggestion?: string;
+    amendmentReason?: string;
   }>(null);
   const [saveNotice, setSaveNotice] = useState("");
   const [aircraftModal, setAircraftModal] = useState<null | {
     editing?: Aircraft;
-    resumeFlightDraft?: FlightDraft;
+    /** The flight form to return to, exactly as it was left. */
+    resumeFlight?: NonNullable<typeof flightModal>;
   }>(null);
   const [qualificationModal, setQualificationModal] = useState<null | {
     editing?: Qualification;
@@ -84,6 +86,15 @@ export default function App() {
       }
     };
     reader.readAsText(file);
+  }
+
+  function selectAircraftForFlight(aircraft: Aircraft) {
+    const resume = aircraftModal?.resumeFlight;
+    if (resume?.draft)
+      setFlightModal({
+        ...resume,
+        draft: { ...resume.draft, aircraftId: aircraft.id },
+      });
   }
 
   async function importFlightFile(file: File) {
@@ -175,6 +186,7 @@ export default function App() {
               )
                 store.deleteAircraft(id);
             }}
+            onRestore={store.restoreAircraft}
           />
         )}
 
@@ -258,9 +270,12 @@ export default function App() {
             ),
           ].slice(0, 5)}
           onClose={() => setFlightModal(null)}
-          onAddAircraft={(draft) => {
+          initialAmendmentReason={flightModal.amendmentReason}
+          onAddAircraft={(draft, amendmentReason) => {
             setFlightModal(null);
-            setAircraftModal({ resumeFlightDraft: draft });
+            setAircraftModal({
+              resumeFlight: { ...flightModal, draft, amendmentReason },
+            });
           }}
           onSave={(draft, amendmentReason) => {
             if (flightModal.editing)
@@ -288,18 +303,14 @@ export default function App() {
           initial={aircraftModal.editing}
           existingAircraft={store.aircraft}
           onClose={() => {
-            const resume = aircraftModal.resumeFlightDraft;
             setAircraftModal(null);
-            if (resume) setFlightModal({ draft: resume });
+            if (aircraftModal.resumeFlight)
+              setFlightModal(aircraftModal.resumeFlight);
           }}
-          onCreated={(aircraft) => {
-            if (aircraftModal.resumeFlightDraft)
-              setFlightModal({
-                draft: {
-                  ...aircraftModal.resumeFlightDraft,
-                  aircraftId: aircraft.id,
-                },
-              });
+          onCreated={selectAircraftForFlight}
+          onRestore={(aircraft) => {
+            store.restoreAircraft(aircraft.id);
+            selectAircraftForFlight(aircraft);
           }}
           onSave={(draft) => {
             if (aircraftModal.editing) {

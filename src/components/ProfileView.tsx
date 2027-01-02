@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pencil, ShieldCheck, Trash2, Award, Plus } from "lucide-react";
 import type {
   Aircraft,
@@ -61,6 +62,36 @@ function qualificationSummary(q: Qualification): string {
     case "other":
       return q.expiry ? `Expires ${q.expiry}` : "No expiry tracked";
   }
+}
+
+/** Comma-separated names. Shows exactly what is typed until the field loses
+ *  focus, so spaces and commas aren't stripped mid-word. */
+function NameListInput({
+  names,
+  onChange,
+  placeholder,
+}: {
+  names: string[];
+  onChange: (names: string[]) => void;
+  placeholder: string;
+}) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <Input
+      value={typing ?? names.join(", ")}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        onChange(
+          e.target.value
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean),
+        );
+      }}
+      onBlur={() => setTyping(null)}
+      placeholder={placeholder}
+    />
+  );
 }
 
 interface Props {
@@ -166,17 +197,12 @@ export function ProfileView({
             />
           </Field>
           <Field label="Frequently used students">
-            <Input
-              value={(profile.frequentStudents ?? []).join(", ")}
-              onChange={(e) =>
-                onUpdateProfile({
-                  frequentStudents: e.target.value
-                    .split(",")
-                    .map((name) => name.trim())
-                    .filter(Boolean),
-                })
+            <NameListInput
+              names={profile.frequentStudents ?? []}
+              onChange={(frequentStudents) =>
+                onUpdateProfile({ frequentStudents })
               }
-              placeholder="Student names"
+              placeholder="Sam Roy, Jo Lee"
             />
           </Field>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { X } from "lucide-react"
 
 interface Props {
@@ -9,7 +9,37 @@ interface Props {
   wide?: boolean
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+
 export function Modal({ title, onClose, children, footer, wide }: Props) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  // Read while rendering, before an autoFocus field inside can take over.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus()
+    }
+  }, [opener])
+
+  useEffect(() => {
+    function onTab(e: KeyboardEvent) {
+      const dialog = dialogRef.current
+      if (e.key !== "Tab" || !dialog) return
+      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => item.getClientRects().length > 0)
+      const active = document.activeElement
+      const outside = !dialog.contains(active) || active === dialog
+      const edge = e.shiftKey ? items[0] : items.at(-1)
+      if (!items.length || (!outside && active !== edge)) return
+      e.preventDefault()
+      ;(e.shiftKey ? items.at(-1) : items[0])?.focus()
+    }
+    document.addEventListener("keydown", onTab)
+    return () => document.removeEventListener("keydown", onTab)
+  }, [])
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose()
@@ -26,10 +56,12 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`flex max-h-[100dvh] min-w-0 w-full flex-col rounded-t-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl sm:max-h-[90vh] sm:rounded-2xl ${wide ? "max-w-3xl" : "max-w-md"}`}
+        className={`flex outline-none max-h-[100dvh] min-w-0 w-full flex-col rounded-t-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-2xl sm:max-h-[90vh] sm:rounded-2xl ${wide ? "max-w-3xl" : "max-w-md"}`}
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <h2 id="modal-title" className="text-base font-semibold text-[var(--text)]">{title}</h2>

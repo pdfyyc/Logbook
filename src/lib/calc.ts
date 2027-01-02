@@ -9,6 +9,7 @@ import type {
   QualificationKind,
 } from "../types";
 import { MEDICAL_PRIVILEGE_LABELS } from "../types";
+import { localCalendarDay } from "./dates";
 import { calculateFlightTotals, type FlightTotals } from "./flightTotals";
 
 export type Totals = FlightTotals;
@@ -29,7 +30,7 @@ export interface MonthTotals {
 
 export function computeMonthTotals(
   flights: Flight[],
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): MonthTotals {
   const monthKey = now.toISOString().slice(0, 7);
   const end = new Date(
@@ -523,7 +524,7 @@ function computeExpiryCurrencyItem(opts: ExpiryCurrencyOptions): CurrencyItem {
 
 export function computeMedicalCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const computed = computeMedicalValidity(profile);
   // A manually entered valid-to date always wins: the certificate itself, and
@@ -557,7 +558,7 @@ export function computeMedicalCurrency(
  *  which the log can't see — noted in the fix-it text rather than assumed. */
 export function computeFiveYearRecency(
   flights: Flight[],
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const WINDOW_DAYS = 365 * 5;
   const qualifying = flights
@@ -607,7 +608,7 @@ export function computeFiveYearRecency(
  *  previous 24 months, from a "recurrent-training" qualification. */
 export function computeRecurrentTrainingCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const latest = profile.qualifications
     .filter((q) => q.kind === "recurrent-training" && q.completedOn)
@@ -643,7 +644,7 @@ function latestInstrumentCheck(profile: PilotProfile): Qualification | null {
 // to, the 401.05(3.1) approach-recency item above.
 export function computeIfrRenewalCurrency(
   profile: PilotProfile,
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem {
   const check = latestInstrumentCheck(profile);
   return computeExpiryCurrencyItem({
@@ -802,7 +803,7 @@ export function computeCarsCurrency(
   flights: Flight[],
   profile: PilotProfile,
   aircraftById: Map<string, Aircraft> = new Map(),
-  now: Date = new Date(),
+  now: Date = localCalendarDay(),
 ): CurrencyItem[] {
   // A void is retained for the legal record, but must never contribute toward
   // a currency or recency claim.
@@ -814,12 +815,14 @@ export function computeCarsCurrency(
     return kind !== "simulator" && kind !== "ftd";
   });
   const items: CurrencyItem[] = [];
+  // An observer did not fly the take-offs, landings or approaches.
+  const flown = flights.filter((f) => f.myRole !== "observer");
 
   const held = resolveLicenceHeld(profile);
   const student = held === "student-permit";
   if (student) items.push(studentPassengerItem);
   else {
-    const passenger = computePassengerRecencyItems(flights, aircraftById, now);
+    const passenger = computePassengerRecencyItems(flown, aircraftById, now);
     items.push(
       ...(held === "licence"
         ? passenger
@@ -834,7 +837,7 @@ export function computeCarsCurrency(
     const graceUntil = latestCheck
       ? addMonths(latestCheck.completedOn, 6)
       : null;
-    items.push(computeIfrCurrencyItem(flights, now, graceUntil));
+    items.push(computeIfrCurrencyItem(flown, now, graceUntil));
     items.push(computeIfrRenewalCurrency(profile, now));
   }
 

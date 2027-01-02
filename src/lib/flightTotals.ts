@@ -1,4 +1,5 @@
 import type { Aircraft, Flight } from "../types";
+import { localIsoDate } from "./dates";
 import { deriveDayTime } from "./numericPolicy";
 
 export type DateRangePreset =
@@ -114,7 +115,7 @@ function addMonths(value: string, months: number) {
 
 export function resolveDateRange(query: TotalsQuery = {}): DateRange {
   const preset = query.preset ?? "all";
-  const reference = query.referenceDate ?? iso(new Date());
+  const reference = query.referenceDate ?? localIsoDate();
   const year = reference.slice(0, 4);
   if (preset === "all") return { start: null, end: null, label: "All time" };
   if (preset === "current-year")

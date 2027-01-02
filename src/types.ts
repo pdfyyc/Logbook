@@ -45,6 +45,9 @@ export interface Flight {
   dayLandings: number;
   nightLandings: number;
   approaches: number;
+  /** Optional type of each logged approach, in order. "" = not recorded.
+   *  Never longer than `approaches`, which stays the authoritative count. */
+  approachTypes?: string[];
   holds: number;
   simTime: number;
   remarks: string;
@@ -193,8 +196,15 @@ export interface Qualification {
 
 export type QualificationDraft = Omit<Qualification, "id">;
 
+/** The permit or licence held, which decides what currency means for the
+ *  pilot. "" = not recorded, so privileges must not be assumed. */
+export type LicenceHeld = "" | "student-permit" | "licence" | "other-permit";
+
 export interface PilotProfile {
   pilotName: string;
+  /** First-time setup was finished or skipped, so it never shows again. */
+  setupDone?: boolean;
+  licenceHeld?: LicenceHeld;
   homeAirport?: string;
   defaultRole?: Flight["myRole"];
   frequentInstructor?: string;

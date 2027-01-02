@@ -1,6 +1,7 @@
 import { useState } from "react"
 import type { InstructorClass, Qualification, QualificationDraft, QualificationKind } from "../types"
 import { derivedQualificationExpiry } from "../lib/calc"
+import { guardClose } from "../lib/discardGuard"
 import { Modal } from "./ui/Modal"
 import { Field, Input, Select } from "./ui/Field"
 import { Button } from "./ui/Button"
@@ -68,6 +69,8 @@ interface Props {
 
 export function QualificationFormModal({ initial, onSave, onClose }: Props) {
   const [draft, setDraft] = useState<QualificationDraft>(initial ?? blankFor("other"))
+  const [opened] = useState(draft)
+  const requestClose = guardClose(JSON.stringify(draft) !== JSON.stringify(opened), onClose)
 
   function set<K extends keyof QualificationDraft>(key: K, value: QualificationDraft[K]) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -90,10 +93,10 @@ export function QualificationFormModal({ initial, onSave, onClose }: Props) {
   return (
     <Modal
       title={initial ? "Edit qualification" : "Add qualification"}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={requestClose}>
             Cancel
           </Button>
           <Button

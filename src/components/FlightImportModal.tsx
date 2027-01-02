@@ -8,13 +8,16 @@ import type {
 import {
   buildImportWorkspace,
   IMPORT_COLUMNS,
+  groupRowsByAircraft,
   reconcileImport,
+  resolveAircraftRows,
   type AircraftResolution,
   type FlightImportWorkspace,
   type ImportDateFormat,
   type ImportDestination,
   type StagedImportRow,
 } from "../lib/flightImport";
+import { guardClose } from "../lib/discardGuard";
 import { newId } from "../lib/id";
 import { validateFlightNumbers } from "../lib/numericPolicy";
 import { rejectedRowsToCsv, downloadTextFile } from "../lib/csv";
@@ -80,6 +83,7 @@ export function FlightImportModal({
   const [filter, setFilter] = useState("all");
   const [templateName, setTemplateName] = useState("");
   const [commitError, setCommitError] = useState("");
+  const requestClose = guardClose(workspace !== initial, onClose);
   const missing = required.filter(
     (column) =>
       !workspace.mappings.some((item) => item.destination === column.key) &&
@@ -140,6 +144,12 @@ export function FlightImportModal({
       return { ...current, rows, reconciliation: reconcileImport(rows) };
     });
   }
+  function resolveAircraft(key: string, resolution: AircraftResolution) {
+    setWorkspace((current) => {
+      const rows = resolveAircraftRows(current.rows, key, resolution);
+      return { ...current, rows, reconciliation: reconcileImport(rows) };
+    });
+  }
   function editDraft(row: StagedImportRow, patch: Partial<FlightDraft>) {
     if (!row.parsed) return;
     const parsed = { ...row.parsed, ...patch };
@@ -169,7 +179,7 @@ export function FlightImportModal({
   }
   const footer = (
     <div className="flex w-full flex-wrap items-center justify-end gap-2">
-      <Button variant="ghost" onClick={onClose}>
+      <Button variant="ghost" onClick={requestClose}>
         Cancel import
       </Button>
       {stage !== "mapping" && (
@@ -217,7 +227,7 @@ export function FlightImportModal({
   return (
     <Modal
       title={`Import ${workspace.source.filename} — ${stage}`}
-      onClose={onClose}
+      onClose={requestClose}
       wide
       footer={footer}
     >
@@ -272,8 +282,14 @@ export function FlightImportModal({
       )}
       {stage === "review" && (
         <div className="mt-4 space-y-3">
+          <AircraftInFile
+            rows={workspace.rows}
+            aircraft={aircraft}
+            onResolve={resolveAircraft}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Select
+              aria-label="Show rows"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               className="w-auto"
@@ -522,6 +538,122 @@ function MappingStage({
   );
 }
 
+/** One choice for what an aircraft named in the file is. */
+function ResolutionSelect({
+  resolution,
+  aircraft,
+  onChange,
+  mixed = false,
+  label,
+}: {
+  resolution: AircraftResolution;
+  aircraft: Aircraft[];
+  onChange: (resolution: AircraftResolution) => void;
+  mixed?: boolean;
+  label?: string;
+}) {
+  const value = mixed
+    ? "mixed"
+    : resolution.mode === "existing"
+      ? `existing:${resolution.aircraftId}`
+      : resolution.mode;
+  return (
+    <Select
+      aria-label={label}
+      value={value}
+      onChange={(e) =>
+        onChange(
+          e.target.value.startsWith("existing:")
+            ? { mode: "existing", aircraftId: e.target.value.slice(9) }
+            : {
+                mode: e.target.value as
+                  | "unresolved"
+                  | "aircraft"
+                  | "historical"
+                  | "simulator"
+                  | "ftd",
+              },
+        )
+      }
+    >
+      {mixed && (
+        <option value="mixed" disabled>
+          Different choices per row
+        </option>
+      )}
+      <option value="unresolved">Choose what this is…</option>
+      {aircraft
+        .filter(
+          (item) =>
+            !item.archived ||
+            (resolution.mode === "existing" &&
+              resolution.aircraftId === item.id),
+        )
+        .map((item) => (
+          <option key={item.id} value={`existing:${item.id}`}>
+            Use {item.tailNumber} · {item.makeModel}
+            {item.archived ? " (archived)" : ""}
+          </option>
+        ))}
+      <option value="aircraft">Create registered aircraft</option>
+      <option value="historical">Create historical/unknown</option>
+      <option value="simulator">Create simulator</option>
+      <option value="ftd">Create FTD</option>
+    </Select>
+  );
+}
+
+function AircraftInFile({
+  rows,
+  aircraft,
+  onResolve,
+}: {
+  rows: StagedImportRow[];
+  aircraft: Aircraft[];
+  onResolve: (key: string, resolution: AircraftResolution) => void;
+}) {
+  const groups = groupRowsByAircraft(rows);
+  const open = groups.filter((group) => group.unresolved > 0).length;
+  return (
+    <section
+      aria-labelledby="aircraft-in-file"
+      className="rounded-lg border border-[var(--border)] p-3"
+    >
+      <h3 id="aircraft-in-file" className="text-sm font-semibold">
+        Aircraft in this file
+      </h3>
+      <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+        {open > 0
+          ? `${open} of ${groups.length} need a choice. Each choice applies to all of that aircraft's rows.`
+          : "All set. You can still change a single row below."}
+      </p>
+      <ul className="mt-2 max-h-72 divide-y divide-[var(--border)] overflow-y-auto">
+        {groups.map((group) => (
+          <li
+            key={group.key}
+            className="grid items-center gap-2 py-2 sm:grid-cols-[1fr_minmax(0,18rem)]"
+          >
+            <div className="text-sm">
+              <strong>{group.name || "No aircraft given"}</strong>
+              <span className="text-[var(--text-muted)]">
+                {group.type ? ` · ${group.type}` : ""} · {group.count}{" "}
+                {group.count === 1 ? "row" : "rows"}
+              </span>
+            </div>
+            <ResolutionSelect
+              label={`What is ${group.name || "the unnamed aircraft"}?`}
+              resolution={group.resolution}
+              mixed={group.mixed}
+              aircraft={aircraft}
+              onChange={(resolution) => onResolve(group.key, resolution)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RowReview({
   row,
   aircraft,
@@ -637,45 +769,13 @@ function RowReview({
         )}
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Aircraft resolution">
-            <Select
-              value={
-                row.aircraftResolution.mode === "existing"
-                  ? `existing:${row.aircraftResolution.aircraftId}`
-                  : row.aircraftResolution.mode
+            <ResolutionSelect
+              resolution={row.aircraftResolution}
+              aircraft={aircraft}
+              onChange={(aircraftResolution) =>
+                update((current) => ({ ...current, aircraftResolution }))
               }
-              onChange={(e) => {
-                const value = e.target.value;
-                const resolution: AircraftResolution = value.startsWith(
-                  "existing:",
-                )
-                  ? { mode: "existing", aircraftId: value.slice(9) }
-                  : {
-                      mode: value as
-                        | "unresolved"
-                        | "aircraft"
-                        | "historical"
-                        | "simulator"
-                        | "ftd",
-                    };
-                update((current) => ({
-                  ...current,
-                  aircraftResolution: resolution,
-                }));
-              }}
-            >
-              <option value="unresolved">Choose resolution…</option>
-              {aircraft
-                .filter((item) => !item.archived)
-                .map((item) => (
-                  <option key={item.id} value={`existing:${item.id}`}>
-                    Use {item.tailNumber} · {item.makeModel}
-                  </option>
-                ))}
-              <option value="aircraft">Create registered aircraft</option>
-              <option value="historical">Create historical/unknown</option>
-              <option value="simulator">Create simulator</option>
-              <option value="ftd">Create FTD</option>
-            </Select>
+            />
           </Field>
           {row.duplicate && (
             <Field

@@ -1,12 +1,15 @@
-import { useMemo, useState } from "react";
-import { BarChart3, Printer, Search } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { BarChart3, ChevronDown, ChevronUp, Printer } from "lucide-react";
 import type { Aircraft, Flight, PilotProfile } from "../types";
 import {
   calculateFlightTotals,
+  creditedTimes,
+  describeDuration,
   computeMonthlyFlying,
   type DateRangePreset,
   type TotalsGroup,
 } from "../lib/flightTotals";
+import { describeApproaches } from "../lib/approaches";
 import { formatHours } from "../lib/calc";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
@@ -38,7 +41,6 @@ export function ReportsView({
   const [preset, setPreset] = useState<DateRangePreset>("all");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const aircraftById = useMemo(
     () => new Map(aircraft.map((item) => [item.id, item])),
     [aircraft],
@@ -53,10 +55,37 @@ export function ReportsView({
   );
   const flightById = useMemo(() => new Map(flights.map((flight) => [flight.id, flight])), [flights]);
   const reportFlightIds = useMemo(() => new Set(report.flightIds), [report.flightIds]);
-  const selected = selectedIds
-    .map((id) => flightById.get(id))
-    .filter((flight): flight is Flight => Boolean(flight));
   const t = report.totals;
+  const renderFlights = (ids: string[]) => (
+    <ul className="max-h-80 space-y-2 overflow-auto">
+      {ids
+        .map((id) => flightById.get(id))
+        .filter((flight): flight is Flight => Boolean(flight))
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((flight) => (
+          <li key={flight.id}>
+            <button
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-[var(--border)] px-3 py-2 text-left text-sm hover:bg-[var(--bg-inset)]"
+              onClick={() =>
+                onReviewFlight(
+                  flight,
+                  "Review a flight contributing to this report figure.",
+                )
+              }
+            >
+              <span>
+                {flight.date} ·{" "}
+                {aircraftById.get(flight.aircraftId)?.tailNumber ?? "Unknown"} ·{" "}
+                {flight.from} → {flight.to}
+              </span>
+              <span className="shrink-0 font-mono">
+                {describeDuration(flight)}h
+              </span>
+            </button>
+          </li>
+        ))}
+    </ul>
+  );
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -150,13 +179,13 @@ export function ReportsView({
       <GroupReport
         title="Aircraft category"
         groups={report.byCategory}
-        onInspect={setSelectedIds}
+        renderFlights={renderFlights}
       />
       <GroupReport
         title="Aircraft experience"
         groups={report.byRegistration}
         secondaryGroups={report.byType}
-        onInspect={setSelectedIds}
+        renderFlights={renderFlights}
       />
       <section>
         <h2 className="mb-2 text-base font-semibold">Monthly flying</h2>
@@ -232,6 +261,7 @@ export function ReportsView({
                 "Inst",
                 "T/O",
                 "Ldg",
+                "App",
                 "Remarks",
               ].map((label) => (
                 <th key={label} className="border border-black p-1">
@@ -256,12 +286,12 @@ export function ReportsView({
                     {flight.from}–{flight.to}
                   </td>
                   {[
-                    flight.totalTime,
-                    flight.pic,
-                    flight.sic,
-                    flight.dualReceived,
-                    flight.dualGiven,
-                    flight.crossCountry,
+                    creditedTimes(flight).totalTime,
+                    creditedTimes(flight).pic,
+                    creditedTimes(flight).sic,
+                    creditedTimes(flight).dualReceived,
+                    creditedTimes(flight).dualGiven,
+                    creditedTimes(flight).crossCountry,
                     flight.night,
                     flight.actualInstrument + flight.simulatedInstrument,
                     (flight.dayTakeoffs ?? flight.dayLandings) +
@@ -275,7 +305,12 @@ export function ReportsView({
                       {value || ""}
                     </td>
                   ))}
+                  <td className="border border-black p-1">
+                    {describeApproaches(flight.approaches, flight.approachTypes)}
+                  </td>
                   <td className="max-w-48 border border-black p-1">
+                    {flight.simTime > 0 &&
+                      `Simulator ${formatHours(flight.simTime)} h. `}
                     {flight.remarks}
                   </td>
                 </tr>
@@ -306,7 +341,11 @@ export function ReportsView({
               <th className="border border-black p-1">
                 {formatHours(t.instrument)}
               </th>
-              <th className="border border-black p-1" colSpan={3}></th>
+              <th className="border border-black p-1" colSpan={2}></th>
+              <th className="border border-black p-1 text-left">
+                {t.approaches || ""}
+              </th>
+              <th className="border border-black p-1"></th>
             </tr>
           </tfoot>
         </table>
@@ -317,42 +356,6 @@ export function ReportsView({
           </div>
         </div>
       </section>
-      {selected.length > 0 && (
-        <Card className="p-4" role="region" aria-label="Contributing flights">
-          <div className="mb-2 flex justify-between">
-            <h2 className="font-semibold">
-              Contributing flights ({selected.length})
-            </h2>
-            <button
-              onClick={() => setSelectedIds([])}
-              className="text-sm text-[var(--accent)]"
-            >
-              Close
-            </button>
-          </div>
-          <div className="max-h-72 space-y-2 overflow-auto">
-            {selected.map((flight) => (
-              <button
-                key={flight.id}
-                className="flex w-full justify-between rounded border border-[var(--border)] p-2 text-left text-sm"
-                onClick={() =>
-                  onReviewFlight(
-                    flight,
-                    "Review a flight contributing to this report figure.",
-                  )
-                }
-              >
-                <span>
-                  {flight.date} ·{" "}
-                  {aircraftById.get(flight.aircraftId)?.tailNumber ?? "Unknown"}{" "}
-                  · {flight.from} → {flight.to}
-                </span>
-                <span>{formatHours(flight.totalTime)}h</span>
-              </button>
-            ))}
-          </div>
-        </Card>
-      )}
       <p className="text-xs text-[var(--text-muted)]">
         Reports are planning and record-review aids. They do not replace
         official Transport Canada requirements, records, or interpretations.
@@ -365,13 +368,14 @@ function GroupReport({
   title,
   groups,
   secondaryGroups = [],
-  onInspect,
+  renderFlights,
 }: {
   title: string;
   groups: TotalsGroup[];
   secondaryGroups?: TotalsGroup[];
-  onInspect: (ids: string[]) => void;
+  renderFlights: (ids: string[]) => ReactNode;
 }) {
+  const [openKey, setOpenKey] = useState("");
   const all =
     title === "Aircraft experience"
       ? [
@@ -386,12 +390,13 @@ function GroupReport({
   return (
     <section>
       <h2 className="mb-2 text-base font-semibold">{title}</h2>
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid items-start gap-2 md:grid-cols-2">
         {all.map((group) => (
           <Card
             key={group.key}
-            className="flex items-center justify-between gap-3 p-3"
+            className={`p-3 ${openKey === group.key ? "md:col-span-2" : ""}`}
           >
+            <div className="flex items-center justify-between gap-3">
             <div>
               <div className="font-medium">{group.label}</div>
               <div className="text-xs text-[var(--text-muted)]">
@@ -401,12 +406,28 @@ function GroupReport({
               </div>
             </div>
             <button
-              className="flex items-center gap-1 text-sm font-medium text-[var(--accent)]"
-              onClick={() => onInspect(group.flightIds)}
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-[var(--accent)] hover:bg-[var(--bg-inset)]"
+              aria-expanded={openKey === group.key}
+              aria-label={`${openKey === group.key ? "Hide" : "Show"} flights for ${group.label}`}
+              onClick={() =>
+                setOpenKey(openKey === group.key ? "" : group.key)
+              }
             >
-              <Search size={13} />
-              {formatHours(group.totals.totalTime)}h
+              {group.totals.simTime > 0 && group.totals.totalTime === 0
+                ? `${formatHours(group.totals.simTime)}h sim`
+                : `${formatHours(group.totals.totalTime)}h`}
+              {openKey === group.key ? (
+                <ChevronUp size={15} />
+              ) : (
+                <ChevronDown size={15} />
+              )}
             </button>
+            </div>
+            {openKey === group.key && (
+              <div className="mt-3 border-t border-[var(--border)] pt-3">
+                {renderFlights(group.flightIds)}
+              </div>
+            )}
           </Card>
         ))}
       </div>

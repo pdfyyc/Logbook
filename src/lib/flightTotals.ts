@@ -1,4 +1,5 @@
 import type { Aircraft, Flight } from "../types";
+import { localIsoDate } from "./dates";
 import { deriveDayTime } from "./numericPolicy";
 
 export type DateRangePreset =
@@ -114,7 +115,7 @@ function addMonths(value: string, months: number) {
 
 export function resolveDateRange(query: TotalsQuery = {}): DateRange {
   const preset = query.preset ?? "all";
-  const reference = query.referenceDate ?? iso(new Date());
+  const reference = query.referenceDate ?? localIsoDate();
   const year = reference.slice(0, 4);
   if (preset === "all") return { start: null, end: null, label: "All time" };
   if (preset === "current-year")
@@ -163,18 +164,52 @@ export function isFlightInRange(flight: Flight, range: DateRange) {
   );
 }
 
+/** Time in an aircraft. Simulator/FTD time is stored as part of an entry's
+ * recorded total, but it is never flight time. */
+export function aircraftFlightTime(
+  flight: Pick<Flight, "totalTime" | "simTime">,
+): number {
+  return Math.max(0, flight.totalTime - (flight.simTime || 0));
+}
+
+/** The flight-time figures one entry may add to a total. Role hours are capped
+ * at aircraft time so a simulator session adds nothing to PIC, co-pilot, solo,
+ * dual or cross-country; it belongs under simulator time only. Every total and printed row must go through this helper. */
+export function creditedTimes(flight: Flight) {
+  const totalTime = aircraftFlightTime(flight);
+  return {
+    totalTime,
+    pic: Math.min(flight.pic, totalTime),
+    sic: Math.min(flight.sic, totalTime),
+    solo: Math.min(flight.solo, totalTime),
+    dualReceived: Math.min(flight.dualReceived, totalTime),
+    dualGiven: Math.min(flight.dualGiven, totalTime),
+    crossCountry: Math.min(flight.crossCountry, totalTime),
+  };
+}
+
+/** One entry's length, naming any simulator portion instead of showing it as
+ * flight time. */
+export function describeDuration(flight: Flight): string {
+  const flown = aircraftFlightTime(flight);
+  if (!flight.simTime) return flown.toFixed(1);
+  const simulator = `${flight.simTime.toFixed(1)} sim`;
+  return flown > 0 ? `${flown.toFixed(1)} + ${simulator}` : simulator;
+}
+
 export function addFlightToTotals(
   target: FlightTotals,
   flight: Flight,
 ): FlightTotals {
   target.flights += 1;
-  target.totalTime += flight.totalTime;
-  target.pic += flight.pic;
-  target.sic += flight.sic;
-  target.solo += flight.solo;
-  target.dualReceived += flight.dualReceived;
-  target.dualGiven += flight.dualGiven;
-  target.crossCountry += flight.crossCountry;
+  const credited = creditedTimes(flight);
+  target.totalTime += credited.totalTime;
+  target.pic += credited.pic;
+  target.sic += credited.sic;
+  target.solo += credited.solo;
+  target.dualReceived += credited.dualReceived;
+  target.dualGiven += credited.dualGiven;
+  target.crossCountry += credited.crossCountry;
   target.night += flight.night;
   target.day +=
     flight.dayTime ??
@@ -227,7 +262,10 @@ function groupFlights(
   }
   return [...groups.values()].sort(
     (a, b) =>
-      b.totals.totalTime - a.totals.totalTime || a.label.localeCompare(b.label),
+      b.totals.totalTime +
+        b.totals.simTime -
+        (a.totals.totalTime + a.totals.simTime) ||
+      a.label.localeCompare(b.label),
   );
 }
 
@@ -296,7 +334,7 @@ export function computeMonthlyFlying(
       categoryFor(aircraftById.get(flight.aircraftId))[0] ===
       "multi-engine-aeroplane"
     )
-      row.multiEngine += flight.totalTime;
+      row.multiEngine += aircraftFlightTime(flight);
     row.flightIds.push(flight.id);
     rows.set(month, row);
   }

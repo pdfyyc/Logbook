@@ -1,6 +1,6 @@
-import { Pencil, Plane, Plus, Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Pencil, Plane, Plus } from "lucide-react"
 import type { Aircraft, Flight } from "../types"
-import { formatHours } from "../lib/calc"
+import { computeTotals, formatHours } from "../lib/calc"
 import { Button } from "./ui/Button"
 import { Card } from "./ui/Card"
 import { Badge } from "./ui/Badge"
@@ -11,9 +11,22 @@ interface Props {
   onAdd: () => void
   onEdit: (aircraft: Aircraft) => void
   onDelete: (id: string) => void
+  onRestore: (id: string) => void
 }
 
-export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete }: Props) {
+/** Hours from the same totals engine as Reports, so voided entries never count
+ *  and simulator time is never shown as flight time. */
+function describeHours(flights: Flight[], aircraftId: string): string {
+  const totals = computeTotals(flights.filter((f) => f.aircraftId === aircraftId))
+  const parts = [
+    (totals.totalTime > 0 || totals.simTime === 0) && `${formatHours(totals.totalTime)} hrs logged`,
+    totals.simTime > 0 && `${formatHours(totals.simTime)} hrs simulator`,
+  ].filter(Boolean)
+  return parts.join(" + ")
+}
+
+export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete, onRestore }: Props) {
+  const archivedAircraft = aircraft.filter((a) => a.archived)
   const activeAircraft = aircraft.filter((a) => !a.archived)
   return (
     <div className="space-y-4">
@@ -35,9 +48,6 @@ export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete }: Pro
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {activeAircraft.map((a) => {
-            const hours = flights
-              .filter((f) => f.aircraftId === a.id)
-              .reduce((sum, f) => sum + f.totalTime, 0)
             const tags = [
               a.isComplex && "Complex",
               a.isHighPerformance && "High perf.",
@@ -57,16 +67,17 @@ export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete }: Pro
                     <button
                       onClick={() => onEdit(a)}
                       className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
-                      aria-label="Edit aircraft"
+                      aria-label={`Edit ${a.tailNumber}`}
                     >
                       <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => onDelete(a.id)}
-                      className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500 cursor-pointer"
-                      aria-label="Delete aircraft"
+                      className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
+                      aria-label={`Archive ${a.tailNumber}`}
+                      title="Archive"
                     >
-                      <Trash2 size={14} />
+                      <Archive size={14} />
                     </button>
                   </div>
                 </div>
@@ -81,12 +92,36 @@ export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete }: Pro
                 </div>
 
                 <div className="mt-3 border-t border-[var(--border)] pt-2 text-sm text-[var(--text-muted)]">
-                  {formatHours(hours)} hrs logged
+                  {describeHours(flights, a.id)}
                 </div>
               </Card>
             )
           })}
         </div>
+      )}
+
+      {archivedAircraft.length > 0 && (
+        <section aria-labelledby="archived-aircraft">
+          <h2 id="archived-aircraft" className="mb-2 text-sm font-semibold text-[var(--text)]">
+            Archived ({archivedAircraft.length})
+          </h2>
+          <Card className="divide-y divide-[var(--border)]">
+            {archivedAircraft.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="text-sm">
+                  <div className="font-medium text-[var(--text)]">{a.nickname || a.tailNumber}</div>
+                  <div className="text-[var(--text-muted)]">
+                    {a.nickname ? `${a.tailNumber} · ` : ""}
+                    {a.makeModel} · {describeHours(flights, a.id)}
+                  </div>
+                </div>
+                <Button variant="secondary" aria-label={`Restore ${a.tailNumber}`} onClick={() => onRestore(a.id)}>
+                  <ArchiveRestore size={15} /> Restore
+                </Button>
+              </div>
+            ))}
+          </Card>
+        </section>
       )}
     </div>
   )

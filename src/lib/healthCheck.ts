@@ -1,3 +1,4 @@
+import { localIsoDate } from "./dates";
 import type { Aircraft, Flight } from "../types";
 import type { MigrationUncertainty } from "./dataModel";
 import { normalizeRegistration } from "./aircraftRegistry";
@@ -39,7 +40,7 @@ export function checkLogbookHealth(
       issues.push(issue);
     }
   };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   flights.forEach((flight, index) => {
     if (flight.voidedAt) return;
     const aircraft = aircraftById.get(flight.aircraftId);

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Follow the in-app theme button, not the operating system setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-sans: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
 }
@@ -80,6 +83,19 @@ input[type="number"] {
     size: landscape;
     margin: 10mm;
   }
+  /* The app scrolls inside a fixed-height page. Left in place, that cuts a
+     printout off after its first sheet. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  /* Otherwise the dark theme also paints the page margins. */
+  :root {
+    color-scheme: light !important;
+  }
+  html,
   body {
     background: white !important;
     color: black !important;
@@ -87,6 +103,7 @@ input[type="number"] {
   header,
   body > #root > div > nav,
   button,
+  [role="status"],
   .print\:hidden {
     display: none !important;
   }
@@ -103,7 +120,8 @@ input[type="number"] {
   main > div:has(.print-logbook) > * {
     display: none !important;
   }
-  .print-logbook {
+  /* Must outrank the rule above, which hides everything else on the page. */
+  main > div:has(.print-logbook) > .print-logbook {
     display: block !important;
   }
   .print-logbook table {
@@ -113,7 +131,8 @@ input[type="number"] {
     display: table-header-group;
   }
   .print-logbook tfoot {
-    display: table-footer-group;
+    /* These are totals for the whole range, so print them once at the end. */
+    display: table-row-group;
   }
   .print-logbook tr {
     break-inside: avoid;

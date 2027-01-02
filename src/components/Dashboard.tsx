@@ -1,15 +1,14 @@
 import { useState } from "react";
 import {
+  BookOpen,
   ChevronDown,
   ChevronUp,
-  Clock,
   CloudSun,
   Moon,
   MoveRight,
   Plane,
   PlaneTakeoff,
   Radar,
-  Rocket,
   User,
 } from "lucide-react";
 import type { Aircraft, Flight, ImportBatch, PilotProfile } from "../types";
@@ -25,7 +24,7 @@ import { StatCard } from "./ui/StatCard";
 import { Card } from "./ui/Card";
 import { Badge } from "./ui/Badge";
 import { Button } from "./ui/Button";
-import { Avatar } from "./ui/Avatar";
+import { Dial } from "./ui/Dial";
 import { LocalConditions } from "./LocalConditions";
 import { LogbookHealthCheck } from "./LogbookHealthCheck";
 import type { MigrationUncertainty } from "../lib/dataModel";
@@ -76,17 +75,43 @@ export function Dashboard({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Avatar name={name} />
-        <div>
-          <p className="text-sm text-[var(--text-muted)]">Welcome,</p>
-          <h1 className="text-lg font-bold text-[var(--text)]">{name}</h1>
+      <section className="flex flex-col items-center gap-6 sm:flex-row sm:justify-center sm:gap-14 sm:py-4">
+        <h1 className="self-start text-2xl font-semibold text-[var(--text)] sm:hidden">
+          Welcome,
+          <br />
+          {name}
+        </h1>
+        <Dial className="w-60 sm:w-64">
+          <span className="text-5xl font-bold text-[var(--text)] tabular-nums">
+            {formatHours(totals.totalTime)}
+          </span>
+          <span className="mt-1 text-sm font-medium text-[var(--text-muted)]">
+            Total hours flown
+          </span>
+        </Dial>
+        <div className="w-full sm:w-auto">
+          <h1 className="mb-5 hidden text-3xl font-semibold text-[var(--text)] sm:block">
+            Welcome,
+            <br />
+            {name}
+          </h1>
+          <div className="grid grid-cols-2 gap-3 sm:flex">
+            <Button onClick={onAddFlight}>
+              <PlaneTakeoff size={17} /> Log a flight
+            </Button>
+            <Button variant="secondary" onClick={onViewAllFlights}>
+              <BookOpen size={17} /> Open logbook
+            </Button>
+          </div>
+          {flights.length > 0 && (
+            <p className="mt-4 text-center text-sm text-[var(--text-muted)] sm:text-left">
+              This month: {formatHours(month.hours)} hours,{" "}
+              {formatHours(month.pic)} PIC, {month.landings}{" "}
+              {month.landings === 1 ? "landing" : "landings"}
+            </p>
+          )}
         </div>
-      </div>
-
-      <Button variant="gradient" pill className="w-full" onClick={onAddFlight}>
-        <Rocket size={16} /> New log entry
-      </Button>
+      </section>
 
       {flights.length > 0 && <CurrencySummary items={currency} />}
 
@@ -107,12 +132,7 @@ export function Dashboard({
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <StatCard
-              label="Total time"
-              value={formatHours(totals.totalTime)}
-              icon={Clock}
-            />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <StatCard label="PIC" value={formatHours(totals.pic)} icon={User} />
             <StatCard
               label="Cross-country"
@@ -157,8 +177,8 @@ export function Dashboard({
 
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-bold text-[var(--text)]">
-                Recent Flights
+              <h3 className="text-lg font-semibold text-[var(--text)]">
+                Recent flights
               </h3>
               <button
                 onClick={onViewAllFlights}
@@ -175,17 +195,6 @@ export function Dashboard({
                   aircraft={aircraftById.get(f.aircraftId)}
                 />
               ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-gradient-to-r from-[var(--brand-from)] to-[var(--brand-to)] p-4 text-white">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/80">
-              Flight totals
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
-              <span>This month: {formatHours(month.hours)} hrs</span>
-              <span>PIC: {formatHours(month.pic)} hrs</span>
-              <span>Landings: {month.landings}</span>
             </div>
           </div>
         </>
@@ -244,7 +253,7 @@ function CurrencySummary({ items }: { items: CurrencyItem[] }) {
   return (
     <Card className="p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-base font-bold text-[var(--text)]">Currency</h2>
+        <h2 className="text-lg font-semibold text-[var(--text)]">Currency</h2>
         <p className="text-right text-sm text-[var(--text-muted)]">
           {attention.length > 0
             ? `${attention.length} to check, ${upToDate} up to date`
@@ -318,8 +327,8 @@ function FlightRow({
   ].filter((t): t is string => Boolean(t));
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+    <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
         <Plane size={18} className="-rotate-45" />
       </span>
       <div className="min-w-0 flex-1">

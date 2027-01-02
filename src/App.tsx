@@ -125,7 +125,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-full">
+    <div className={`min-h-full ${setupOpen ? "" : "sm:pl-24"}`}>
       {setupOpen && !store.storageWarning && !store.multiTabConflict ? (
         <SetupScreen
           profile={store.profile}
@@ -148,11 +148,12 @@ export default function App() {
       <Nav
         active={tab}
         onChange={setTab}
+        onLogFlight={() => setFlightModal({ mode: "create" })}
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-6 pb-20 sm:px-6 sm:pb-6">
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-8 sm:py-8">
         {(store.storageWarning || store.multiTabConflict) && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm">
             <span>
@@ -283,7 +284,7 @@ export default function App() {
       {saveNotice && (
         <div
           role="status"
-          className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-xl sm:bottom-5"
+          className="fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-medium text-white shadow-xl sm:bottom-5"
         >
           {saveNotice}
         </div>

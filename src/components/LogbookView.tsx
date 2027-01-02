@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import {
   Ban,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   FileText,
@@ -15,6 +17,7 @@ import { formatHours } from "../lib/calc";
 import { describeDuration } from "../lib/flightTotals";
 import { Button } from "./ui/Button";
 import { FileButton } from "./ui/FileButton";
+import { PageHeader } from "./ui/PageHeader";
 import { Card } from "./ui/Card";
 import { Input, Select } from "./ui/Field";
 
@@ -51,6 +54,7 @@ export function LogbookView({
 }: Props) {
   const [query, setQuery] = useState("");
   const [aircraftFilter, setAircraftFilter] = useState("all");
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("date");
 
   const filtered = useMemo(() => {
@@ -86,41 +90,24 @@ export function LogbookView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-48">
-          <Search
-            size={15}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-          />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search route, aircraft, people, remarks..."
-            className="pl-8"
-          />
+      <PageHeader title="Logbook">
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen((open) => !open)}
+          >
+            Import and export
+            {toolsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </Button>
+          <Button onClick={onAdd} className="max-sm:hidden!">
+            <Plus size={15} /> Log a flight
+          </Button>
         </div>
-        <Select
-          value={aircraftFilter}
-          onChange={(e) => setAircraftFilter(e.target.value)}
-          className="w-auto"
-        >
-          <option value="all">All aircraft</option>
-          {aircraft.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.tailNumber}
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={sortKey}
-          onChange={(e) => setSortKey(e.target.value as SortKey)}
-          className="w-auto"
-        >
-          <option value="date">Sort: date</option>
-          <option value="totalTime">Sort: duration</option>
-        </Select>
+      </PageHeader>
 
-        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      {toolsOpen && (
+        <div className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-inset)] p-3 sm:flex sm:flex-wrap">
           <FileButton accept="application/json" onFile={onImportJson}>
             <Upload size={15} /> Restore JSON
           </FileButton>
@@ -139,16 +126,105 @@ export function LogbookView({
           <Button variant="secondary" onClick={onExperienceSummary}>
             <FileText size={15} /> Experience summary
           </Button>
-          <Button onClick={onAdd}>
-            <Plus size={15} /> Add flight
-          </Button>
         </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-auto sm:flex-1">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+          />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search route, aircraft, people, remarks..."
+            className="pl-9"
+          />
+        </div>
+        <Select
+          value={aircraftFilter}
+          onChange={(e) => setAircraftFilter(e.target.value)}
+          className="w-auto! flex-1 sm:flex-none"
+        >
+          <option value="all">All aircraft</option>
+          {aircraft.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.tailNumber}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={sortKey}
+          onChange={(e) => setSortKey(e.target.value as SortKey)}
+          className="w-auto! flex-1 sm:flex-none"
+        >
+          <option value="date">Sort: date</option>
+          <option value="totalTime">Sort: duration</option>
+        </Select>
+
       </div>
 
-      <Card className="overflow-x-auto">
+      <ul className="space-y-2 sm:hidden">
+        {filtered.map((f) => (
+          <li
+            key={f.id}
+            className={`rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] py-3 pr-2 pl-4 ${f.voidedAt ? "opacity-60" : ""}`}
+          >
+            <div className={`flex items-baseline justify-between gap-3 pr-2 ${f.voidedAt ? "line-through" : ""}`}>
+              <span className="min-w-0 truncate font-semibold text-[var(--text)]">
+                {f.from}
+                {f.to ? ` → ${f.to}` : ""}
+              </span>
+              <span className="shrink-0 font-mono text-lg font-semibold text-[var(--accent)]">
+                {describeDuration(f)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 text-sm text-[var(--text-muted)]">
+                <p>
+                  {f.date} · {aircraftById.get(f.aircraftId)?.tailNumber ?? "—"}
+                </p>
+                <p className="text-xs">
+                  {[
+                    f.pic > 0 && `PIC ${formatHours(f.pic)}`,
+                    f.night > 0 && `Night ${formatHours(f.night)}`,
+                    f.dayLandings + f.nightLandings > 0 &&
+                      `Ldg ${f.dayLandings + f.nightLandings}`,
+                    (f.amendments?.length ?? 0) > 0 && "Amended",
+                    f.voidedAt && `Voided: ${f.voidReason}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              {!f.voidedAt && (
+                <div className="flex shrink-0 text-[var(--text-muted)]">
+                  <button onClick={() => onEdit(f)} className="flex h-11 w-10 items-center justify-center rounded-lg" aria-label="Edit flight">
+                    <Pencil size={16} />
+                  </button>
+                  <button onClick={() => onDuplicate(f)} className="flex h-11 w-10 items-center justify-center rounded-lg" aria-label="Duplicate flight">
+                    <Copy size={16} />
+                  </button>
+                  <button onClick={() => onVoid(f)} className="flex h-11 w-10 items-center justify-center rounded-lg" aria-label="Void flight">
+                    <Ban size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+        {filtered.length === 0 && (
+          <li className="py-10 text-center text-sm text-[var(--text-muted)]">
+            No flights match your filters.
+          </li>
+        )}
+      </ul>
+
+      <Card className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-wide text-[var(--text-muted)]">
+            <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--text-muted)]">
               <th className="px-3 py-2 font-medium">Date</th>
               <th className="px-3 py-2 font-medium">Aircraft</th>
               <th className="px-3 py-2 font-medium">Route</th>
@@ -216,7 +292,7 @@ export function LogbookView({
                       <button
                         onClick={() => onEdit(f)}
                         disabled={Boolean(f.voidedAt)}
-                        className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
                         aria-label="Edit flight"
                       >
                         <Pencil size={14} />
@@ -224,7 +300,7 @@ export function LogbookView({
                       <button
                         onClick={() => onDuplicate(f)}
                         disabled={Boolean(f.voidedAt)}
-                        className="rounded-md p-2 text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)] cursor-pointer"
                         aria-label="Duplicate flight"
                       >
                         <Copy size={14} />
@@ -232,7 +308,7 @@ export function LogbookView({
                       {!f.voidedAt ? (
                         <button
                           onClick={() => onVoid(f)}
-                          className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-amber-500/10 hover:text-amber-500 cursor-pointer"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-amber-500/10 hover:text-amber-500 cursor-pointer"
                           aria-label="Void flight"
                         >
                           <Ban size={14} />

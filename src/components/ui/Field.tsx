@@ -12,7 +12,7 @@ export function Field({ label, children, className = "", error }: FieldProps) {
     <label className={`flex flex-col gap-1 text-sm ${className}`}>
       <span className="text-xs font-medium text-[var(--text-muted)]">{label}</span>
       {children}
-      {error && <span className="text-xs text-red-500" role="alert">{error}</span>}
+      {error && <span className="text-xs text-red-700 dark:text-red-400" role="alert">{error}</span>}
     </label>
   )
 }

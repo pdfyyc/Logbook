@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { Check, FileSpreadsheet, Moon, Plane, Sun, Upload } from "lucide-react"
+import { Check, FileSpreadsheet, Moon, Sun, Upload } from "lucide-react"
 import type { Aircraft, AircraftCategory, AircraftDraft, LicenceHeld, PilotProfile } from "../types"
 import { normalizeRegistration } from "../lib/aircraftRegistry"
 import { APP_NAME } from "../lib/brand"
+import { BrandMark } from "./ui/BrandMark"
 import { Button } from "./ui/Button"
 import { Field, Input, Select } from "./ui/Field"
 import { FileButton } from "./ui/FileButton"
@@ -88,14 +89,12 @@ export function SetupScreen({ profile, theme, onToggleTheme, onUpdateProfile, on
   return (
     <div className="flex min-h-full flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center gap-2 pr-1 pl-4 py-3 sm:px-6">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--brand-from)] to-[var(--brand-to)] text-white">
-          <Plane size={16} />
-        </span>
-        <span className="flex-1 whitespace-nowrap font-semibold text-[var(--text)]">{APP_NAME}</span>
+        <BrandMark />
+        <span className="flex-1 whitespace-nowrap text-sm font-semibold sm:text-base text-[var(--text)]">{APP_NAME}</span>
         <button type="button" onClick={onToggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text)]">
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
-        <Button type="button" variant="ghost" onClick={() => onFinish("home")}>Skip setup</Button>
+        <Button type="button" variant="ghost" className="whitespace-nowrap px-2!" onClick={() => onFinish("home")}>Skip setup</Button>
       </header>
 
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-6 pb-10 sm:px-6 sm:pt-14">

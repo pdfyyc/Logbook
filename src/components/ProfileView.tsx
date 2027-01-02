@@ -14,6 +14,7 @@ import {
   computeIfrRenewalCurrency,
   computeMedicalValidity,
 } from "../lib/calc";
+import { PageHeader } from "./ui/PageHeader";
 import { Card } from "./ui/Card";
 import { Field, Input, Select } from "./ui/Field";
 import { Badge } from "./ui/Badge";
@@ -125,11 +126,7 @@ export function ProfileView({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[var(--text)]">
-          Pilot profile
-        </h2>
-      </div>
+      <PageHeader title="Profile" />
 
       <Card className="flex items-center gap-4 p-4">
         <Avatar name={profile.pilotName || "Pilot"} size={52} />

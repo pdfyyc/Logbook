@@ -103,7 +103,7 @@ export function ReportsView({
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Reports</h1>
+          <h1 className="text-2xl font-semibold">Reports</h1>
           <p className="text-sm text-[var(--text-muted)]">
             Every figure is calculated from active saved flight records by the
             same totals engine.

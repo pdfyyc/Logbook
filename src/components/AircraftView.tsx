@@ -3,6 +3,7 @@ import type { Aircraft, Flight } from "../types"
 import { computeTotals, formatHours } from "../lib/calc"
 import { Button } from "./ui/Button"
 import { Card } from "./ui/Card"
+import { PageHeader } from "./ui/PageHeader"
 import { Badge } from "./ui/Badge"
 
 interface Props {
@@ -30,12 +31,11 @@ export function AircraftView({ aircraft, flights, onAdd, onEdit, onDelete, onRes
   const activeAircraft = aircraft.filter((a) => !a.archived)
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[var(--text)]">Your aircraft</h2>
+      <PageHeader title="Aircraft">
         <Button onClick={onAdd}>
           <Plus size={15} /> Add aircraft
         </Button>
-      </div>
+      </PageHeader>
 
       {activeAircraft.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-16 text-center">

@@ -8,7 +8,7 @@ function initials(name: string): string {
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[var(--brand-from)] to-[var(--brand-to)] font-semibold text-white"
+      className="flex shrink-0 items-center justify-center rounded-full bg-[var(--action)] font-semibold text-white"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {initials(name)}

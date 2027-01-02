@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  CloudSun,
   Moon,
   MoveRight,
   Plane,
@@ -19,7 +20,7 @@ import {
   type CurrencyItem,
   type CurrencyLevel,
 } from "../lib/calc";
-import { calculateFlightTotals } from "../lib/flightTotals";
+import { calculateFlightTotals, describeDuration } from "../lib/flightTotals";
 import { StatCard } from "./ui/StatCard";
 import { Card } from "./ui/Card";
 import { Badge } from "./ui/Badge";
@@ -83,14 +84,15 @@ export function Dashboard({
         </div>
       </div>
 
-      <LocalConditions />
-
       <Button variant="gradient" pill className="w-full" onClick={onAddFlight}>
         <Rocket size={16} /> New log entry
       </Button>
 
+      {flights.length > 0 && <CurrencySummary items={currency} />}
+
       {flights.length === 0 ? (
-        <Card className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
+        <>
+          <Card className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
             <PlaneTakeoff size={22} />
           </span>
@@ -100,7 +102,9 @@ export function Dashboard({
           <p className="text-sm text-[var(--text-muted)]">
             Add your first flight to start tracking hours, currency, and totals.
           </p>
-        </Card>
+          </Card>
+          <WeatherPanel />
+        </>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -149,6 +153,8 @@ export function Dashboard({
             Open detailed reports and contributing flights
           </button>
 
+          <WeatherPanel />
+
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-base font-bold text-[var(--text)]">
@@ -185,7 +191,11 @@ export function Dashboard({
         </>
       )}
 
-      <Card className="p-4">
+      <Card
+        id="currency-details"
+        tabIndex={-1}
+        className="scroll-mt-20 p-4 outline-none"
+      >
         <div className="mb-3 flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-[var(--text)]">
             Currency & recency
@@ -218,6 +228,82 @@ export function Dashboard({
   );
 }
 
+const SUMMARY_LIMIT = 4;
+
+/** What needs the pilot's attention, worst first. It never says a pilot is
+ *  fit to fly; it points to the full list with the rule behind each status. */
+function CurrencySummary({ items }: { items: CurrencyItem[] }) {
+  const attention = [
+    ...items.filter((item) => item.level === "red"),
+    ...items.filter((item) => item.level === "yellow"),
+  ];
+  const shown = attention.slice(0, SUMMARY_LIMIT);
+  const hidden = attention.length - shown.length;
+  const upToDate = items.length - attention.length;
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-base font-bold text-[var(--text)]">Currency</h2>
+        <p className="text-right text-sm text-[var(--text-muted)]">
+          {attention.length > 0
+            ? `${attention.length} to check, ${upToDate} up to date`
+            : `All ${items.length} up to date`}
+        </p>
+      </div>
+      {shown.length > 0 && (
+        <ul className="mt-2 divide-y divide-[var(--border)]">
+          {shown.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center justify-between gap-3 py-2 text-sm text-[var(--text)]"
+            >
+              <span className="min-w-0">{item.label}</span>
+              <span className="shrink-0">
+                <Badge tone={levelTone[item.level]}>{item.statusText}</Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          const details = document.getElementById("currency-details");
+          details?.scrollIntoView();
+          details?.focus({ preventScroll: true });
+        }}
+        className="-mb-2 flex min-h-11 items-center text-sm font-medium text-[var(--accent)] hover:underline cursor-pointer"
+      >
+        {hidden > 0
+          ? `See ${hidden} more and the rules behind them`
+          : "See the rules and flights behind these"}
+      </button>
+    </Card>
+  );
+}
+
+/** Weather stays folded until asked for, so it neither pushes the logbook
+ *  down the page nor asks for the pilot's location on every visit. */
+function WeatherPanel() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="space-y-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-left text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-inset)] cursor-pointer"
+      >
+        <CloudSun size={16} className="shrink-0 text-[var(--accent)]" />
+        <span className="flex-1">Local weather, GFA and METAR</span>
+        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      </button>
+      {open && <LocalConditions />}
+    </section>
+  );
+}
+
 function FlightRow({
   flight: f,
   aircraft: ac,
@@ -242,7 +328,7 @@ function FlightRow({
             {f.from || "—"} → {f.to || "—"}
           </span>
           <span className="shrink-0 font-mono text-sm font-semibold text-[var(--text)]">
-            {formatHours(f.totalTime)}h
+            {describeDuration(f)}h
           </span>
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[var(--text-muted)]">

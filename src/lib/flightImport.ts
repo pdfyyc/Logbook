@@ -5,6 +5,7 @@ import type {
   FlightDraft,
   ImportReconciliation,
 } from "../types";
+import { normalizeApproachTypes } from "./approaches";
 import { normalizeRegistration } from "./aircraftRegistry";
 import {
   normalizeCount,
@@ -98,7 +99,10 @@ export const IMPORT_COLUMNS: ImportColumnDefinition[] = [
   { key: "nightTakeoffs", label: "Night takeoffs" },
   { key: "nightLandings", label: "Night landings" },
   { key: "approaches", label: "Approaches" },
+  { key: "approachTypes", label: "Approach types" },
   { key: "holds", label: "Holds" },
+  { key: "flightRules", label: "VFR or IFR" },
+  { key: "customHours", label: "Custom hours" },
   { key: "remarks", label: "Remarks" },
   { key: "legalPicName", label: "Legal PIC" },
   { key: "primaryCrewName", label: "Co-pilot / student / other crew" },
@@ -151,7 +155,10 @@ const aliases: Record<ImportDestination, string[]> = {
   dayLandings: ["day landings", "day ldg", "landings day"],
   nightLandings: ["night landings", "night ldg", "landings night"],
   approaches: ["approaches", "instrument approaches"],
+  approachTypes: ["approach types", "approach type"],
   holds: ["holds"],
+  flightRules: ["flight rules", "vfr or ifr", "vfr/ifr"],
+  customHours: ["custom hours"],
   remarks: ["remarks", "notes", "comments"],
   myRole: ["my role", "role"],
   legalPicName: ["legal pic", "pic name", "pilot in command name"],
@@ -434,6 +441,33 @@ export function parseImportHours(value: string): {
   return { value: normalizeHours(raw) };
 }
 
+function parseApproachTypes(value: string, count: number) {
+  let types = value.split(/[;|,]/);
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) types = parsed.map(String);
+  } catch {
+    /* plain source */
+  }
+  return normalizeApproachTypes(types, count);
+}
+function flightRules(value: string): FlightDraft["flightRules"] {
+  const rules = value.trim().toUpperCase();
+  return rules === "VFR" || rules === "IFR" ? rules : undefined;
+}
+/** Reads this app's own export only; anything else is left out. */
+function parseCustomHours(value: string): FlightDraft["customHours"] {
+  if (!value.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    const kept = (["c1", "c2", "c3"] as const)
+      .map((slot) => [slot, normalizeHours(parsed[slot] ?? 0)] as const)
+      .filter(([, hours]) => hours);
+    return kept.length ? Object.fromEntries(kept) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function passengers(value: string): string[] {
   if (!value.trim()) return [];
   try {
@@ -550,7 +584,13 @@ function parseRow(
     dayLandings: values.dayLandings ?? 0,
     nightLandings: values.nightLandings ?? 0,
     approaches: values.approaches ?? 0,
+    approachTypes: parseApproachTypes(
+      sourceValue(row, mappings, constants, "approachTypes"),
+      values.approaches ?? 0,
+    ),
     holds: values.holds ?? 0,
+    flightRules: flightRules(sourceValue(row, mappings, constants, "flightRules")),
+    customHours: parseCustomHours(sourceValue(row, mappings, constants, "customHours")),
     remarks: sourceValue(row, mappings, constants, "remarks").trim(),
     sourceAircraftText:
       sourceValue(row, mappings, constants, "sourceAircraftText").trim() ||
@@ -727,6 +767,58 @@ export function buildImportWorkspace(
     >),
     reconciliation: reconcileImport(rows),
   };
+}
+
+export interface ImportAircraftGroup {
+  key: string;
+  name: string;
+  type: string;
+  count: number;
+  unresolved: number;
+  resolution: AircraftResolution;
+  /** Rows for this aircraft were given different choices one at a time. */
+  mixed: boolean;
+}
+const aircraftKey = (row: StagedImportRow) =>
+  normalizeRegistration(row.aircraftText);
+const resolutionKey = (resolution: AircraftResolution) =>
+  resolution.mode === "existing"
+    ? `existing:${resolution.aircraftId}`
+    : resolution.mode;
+
+/** The distinct aircraft named in a file, so each needs only one decision. */
+export function groupRowsByAircraft(
+  rows: StagedImportRow[],
+): ImportAircraftGroup[] {
+  const groups = new Map<string, ImportAircraftGroup>();
+  for (const row of rows) {
+    const key = aircraftKey(row);
+    const group = groups.get(key) ?? {
+      key,
+      name: row.aircraftText.trim(),
+      type: row.aircraftType,
+      count: 0,
+      unresolved: 0,
+      resolution: row.aircraftResolution,
+      mixed: false,
+    };
+    group.count += 1;
+    group.type ||= row.aircraftType;
+    if (row.aircraftResolution.mode === "unresolved") group.unresolved += 1;
+    if (resolutionKey(row.aircraftResolution) !== resolutionKey(group.resolution))
+      group.mixed = true;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+export function resolveAircraftRows(
+  rows: StagedImportRow[],
+  key: string,
+  resolution: AircraftResolution,
+): StagedImportRow[] {
+  return rows.map((row) =>
+    aircraftKey(row) === key ? { ...row, aircraftResolution: resolution } : row,
+  );
 }
 
 const measures = [

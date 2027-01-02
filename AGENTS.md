@@ -63,6 +63,13 @@ Do not "fix" these without understanding why they are this way.
   date**, rather than counting all logged hours. Counting pre-PPL time toward
   the 65-hour commercial block would overstate progress.
 
+- **Take-offs and landings start blank on a new flight.** They feed passenger
+  currency, so a default of 1 would claim landings nobody confirmed. Entries
+  logged as observer never count toward currency for the same reason.
+- **Simulator sessions get no PIC, solo, dual or cross-country time.** They
+  count only as simulator time. The one exception is the PPL total, which the
+  Standard lets include up to 5 simulator hours.
+
 ## Where things live
 
 | Path | What |

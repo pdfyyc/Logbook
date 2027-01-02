@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.3",
     "@tailwindcss/vite": "^4.3.3",
     "fflate": "^0.8.3",
     "lucide-react": "^1.34.0",

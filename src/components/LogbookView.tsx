@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import type { Aircraft, Flight } from "../types";
 import { formatHours } from "../lib/calc";
+import { describeDuration } from "../lib/flightTotals";
 import { Button } from "./ui/Button";
+import { FileButton } from "./ui/FileButton";
 import { Card } from "./ui/Card";
 import { Input, Select } from "./ui/Field";
 
@@ -119,36 +121,15 @@ export function LogbookView({
         </Select>
 
         <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <label className="cursor-pointer">
-            <input
-              type="file"
-              accept="application/json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onImportJson(file);
-                e.target.value = "";
-              }}
-            />
-            <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--border)]/40">
-              <Upload size={15} /> Restore JSON
-            </span>
-          </label>
-          <label className="cursor-pointer">
-            <input
-              type="file"
-              accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onImportFile(file);
-                e.target.value = "";
-              }}
-            />
-            <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-inset)] px-3.5 py-2 text-sm font-medium text-[var(--text)] hover:bg-[var(--border)]/40">
-              <Upload size={15} /> Import CSV / Excel
-            </span>
-          </label>
+          <FileButton accept="application/json" onFile={onImportJson}>
+            <Upload size={15} /> Restore JSON
+          </FileButton>
+          <FileButton
+            accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onFile={onImportFile}
+          >
+            <Upload size={15} /> Import CSV / Excel
+          </FileButton>
           <Button variant="secondary" onClick={() => onExportCsv(filtered)}>
             <Download size={15} /> Export CSV
           </Button>
@@ -205,7 +186,7 @@ export function LogbookView({
                   <td
                     className={`px-3 py-2 text-right font-mono text-[var(--text)] ${f.voidedAt ? "line-through" : ""}`}
                   >
-                    {formatHours(f.totalTime)}
+                    {describeDuration(f)}
                   </td>
                   <td
                     className={`px-3 py-2 text-right font-mono text-[var(--text-muted)] ${f.voidedAt ? "line-through" : ""}`}

@@ -1,3 +1,4 @@
+import { aircraftFlightTime, creditedTimes } from "./flightTotals";
 import type { Aircraft, Flight, PilotProfile } from "../types";
 
 export type RequirementUnit = "hours" | "count";
@@ -67,11 +68,6 @@ const picCrossCountry = (fl: Flight[]) =>
 const instrumentTime = (f: Flight) =>
   f.actualInstrument + f.simulatedInstrument;
 
-/** `simTime` is entered as a subset of the entry's total time. It is removed
- * here so an FTD/simulator entry cannot inflate an ATPL flight-time figure.
- * This is deliberately conservative until simulator/device details are
- * modelled separately. */
-const aircraftFlightTime = (f: Flight) => Math.max(0, f.totalTime - f.simTime);
 const isAeroplane = (f: Flight, aircraftById?: Map<string, Aircraft>) =>
   Boolean(
     aircraftById?.get(f.aircraftId)?.category.startsWith("A") &&
@@ -140,7 +136,7 @@ export const RECREATIONAL_PERMIT: LicenseTemplate = {
   ],
   items: [
     hrs("total", "Total flight training time", 25, (fl) =>
-      sum(fl, (f) => f.totalTime),
+      sum(fl, aircraftFlightTime),
     ),
     hrs("dual", "Dual instruction time", 15, (fl) =>
       sum(fl, (f) => f.dualReceived),
@@ -163,7 +159,7 @@ export const PPL_AEROPLANE: LicenseTemplate = {
     "All 45 hours must be flown under the direction and supervision of the holder of a Flight Instructor Rating — Aeroplane — 421.26(4)(a).",
   ],
   items: [
-    hrs("total", "Total flight training time", 45, creditedTotalTime, {
+    hrs("total", "Total training time (up to 5 h simulator)", 45, creditedTotalTime, {
       approximate: true,
     }),
     hrs("dual", "Dual instruction time", 17, (fl) =>
@@ -196,7 +192,7 @@ export const NIGHT_RATING: LicenseTemplate = {
   ],
   items: [
     hrs("total", "Total pilot flight time", 20, (fl) =>
-      sum(fl, (f) => f.totalTime),
+      sum(fl, aircraftFlightTime),
     ),
     hrs("night", "Night flight time", 10, (fl) => sum(fl, (f) => f.night)),
     hrs("night-dual", "Dual night flight time", 5, dualNight, {
@@ -234,7 +230,7 @@ export const CPL_AEROPLANE: LicenseTemplate = {
   ],
   items: [
     hrs("total", "Total flight time in aeroplanes", 200, (fl) =>
-      sum(fl, (f) => f.totalTime),
+      sum(fl, aircraftFlightTime),
     ),
     hrs("pic", "Pilot-in-command time", 100, (fl) => sum(fl, (f) => f.pic)),
     hrs("pic-xc", "Cross-country PIC time", 20, picCrossCountry, {
@@ -420,7 +416,11 @@ export function computeLicenseProgress(
 ): LicenseProgress {
   // Voided entries remain visible in the logbook but cannot count toward a
   // licence or rating requirement.
-  flights = flights.filter((f) => !f.voidedAt);
+  flights = flights
+    .filter((f) => !f.voidedAt)
+    // Simulator sessions never add PIC, solo, dual or cross-country time. The
+    // recorded total is kept so the PPL's own 5-hour allowance still works.
+    .map((f) => ({ ...f, ...creditedTimes(f), totalTime: f.totalTime }));
   const pplDate = pplIssueDate(profile);
 
   const items: RequirementProgress[] = template.items.map((item) => {

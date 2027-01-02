@@ -1,7 +1,7 @@
 import type { Aircraft, Flight, FlightDraft } from "../types"
 import { deriveDayTime } from "./numericPolicy"
 
-export type ManagedTimeKey = "pic" | "sic" | "dualReceived" | "dualGiven" | "dayTime"
+export type ManagedTimeKey = "pic" | "sic" | "solo" | "dualReceived" | "dualGiven" | "dayTime"
 
 export function suggestedDeparture(flights: Flight[], aircraft: Aircraft[], homeAirport = "") {
   const byId = new Map(aircraft.map((item) => [item.id, item]))
@@ -10,11 +10,14 @@ export function suggestedDeparture(flights: Flight[], aircraft: Aircraft[], home
   return (latest?.to || homeAirport).trim().toUpperCase()
 }
 
-export function suggestedTimes(role: FlightDraft["myRole"], total: number, night: number): Pick<FlightDraft, ManagedTimeKey> {
+export function suggestedTimes(role: FlightDraft["myRole"], total: number, night: number, device = false): Pick<FlightDraft, ManagedTimeKey> {
   const value = Math.max(0, total)
+  // Simulator and FTD sessions count only as simulator time.
+  if (device) return { pic: 0, sic: 0, solo: 0, dualReceived: 0, dualGiven: 0, dayTime: 0 }
   return {
     pic: role === "pic" || role === "instructor" || role === "solo-student" ? value : 0,
     sic: role === "copilot" ? value : 0,
+    solo: role === "solo-student" ? value : 0,
     dualReceived: role === "student" ? value : 0,
     dualGiven: role === "instructor" ? value : 0,
     dayTime: Math.max(0, Number((value - Math.max(0, night)).toFixed(1))),

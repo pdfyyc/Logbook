@@ -9,11 +9,9 @@ export function normalizeApproachTypes(types: string[] | undefined, count: numbe
   return kept.length ? kept : undefined
 }
 
-/** "3 (2 ILS, LPV)" for a printed row; just the count when no types are known. */
-export function describeApproaches(count: number, types?: string[]): string {
-  if (!count) return ""
+/** "2 ILS, LPV" for a printed row; "" when no types are known. */
+export function describeApproachTypes(count: number, types?: string[]): string {
   const totals = new Map<string, number>()
   for (const type of normalizeApproachTypes(types, count) ?? []) if (type) totals.set(type, (totals.get(type) ?? 0) + 1)
-  const detail = [...totals].map(([type, uses]) => (uses > 1 ? `${uses} ${type}` : type)).join(", ")
-  return detail ? `${count} (${detail})` : String(count)
+  return [...totals].map(([type, uses]) => (uses > 1 ? `${uses} ${type}` : type)).join(", ")
 }

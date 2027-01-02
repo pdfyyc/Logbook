@@ -66,4 +66,14 @@ describe("FlightFormModal automatic and manual times", () => {
     await waitFor(() => expect(document.activeElement).toBe(alert))
     expect(onSave).not.toHaveBeenCalled()
   })
+  it("saves flight rules and hours for the pilot's own columns", () => {
+    const onSave = vi.fn()
+    const draft = { date: "2026-08-30", aircraftId: "a", from: "CEN4", to: "CYBW", route: "", totalTime: 1, dayTime: 1, pic: 1, sic: 0, solo: 0, dualReceived: 0, dualGiven: 0, crossCountry: 0, night: 0, actualInstrument: 0, simulatedInstrument: 0, dayTakeoffs: 1, nightTakeoffs: 0, dayLandings: 1, nightLandings: 0, approaches: 0, holds: 0, simTime: 0, remarks: "", myRole: "pic", legalPicName: "Test Pilot", primaryCrewName: "", primaryCrewRole: "", instructorName: "", passengers: [] } as FlightDraft
+    render(<FlightFormModal aircraft={aircraft} flights={[]} profile={{ ...profile, defaultRole: "pic", printColumns: [{ slot: "c1", source: "entered", label: "Mountain flying" }] }} initialDraft={draft} onSave={onSave} onClose={vi.fn()} onAddAircraft={vi.fn()}/>)
+    if (!screen.queryByLabelText("VFR or IFR")) fireEvent.click(screen.getByRole("button", { name: /Review time breakdown/i }))
+    fireEvent.change(screen.getByLabelText("VFR or IFR"), { target: { value: "VFR" } })
+    fireEvent.change(screen.getByLabelText("Mountain flying (hrs)"), { target: { value: "0.6" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save duplicate" }))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ flightRules: "VFR", customHours: { c1: 0.6 }, totalTime: 1 })
+  })
 })

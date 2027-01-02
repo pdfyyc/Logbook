@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Plus, Search } from "lucide-react"
-import type { Aircraft, Flight, FlightDraft, PilotProfile } from "../types"
+import type { Aircraft, CustomColumnSlot, Flight, FlightDraft, PilotProfile } from "../types"
 import { flightWarnings, suggestedDeparture } from "../lib/flightEntry"
 import { createFlightEntryState, flightEntryReducer, isDeviceKind, openFlightDraft } from "../lib/flightEntryState"
-import { validateFlightNumbers } from "../lib/numericPolicy"
+import { normalizeHours, validateFlightNumbers } from "../lib/numericPolicy"
 import { loadFlightDraftMetadata, saveFlightDraftMetadata } from "../lib/storage"
 import { APPROACH_TYPES, normalizeApproachTypes } from "../lib/approaches"
 import { localIsoDate } from "../lib/dates"
@@ -147,6 +147,17 @@ export function FlightFormModal({ aircraft, flights, profile, initial, initialDr
 
   function setApproachType(index: number, type: string) {
     set("approachTypes", Array.from({ length: Math.max(index + 1, draft.approachTypes?.length ?? 0) }, (_, i) => i === index ? type : draft.approachTypes?.[i] ?? ""))
+  }
+
+  // Shown once named, and kept visible while this flight still has hours in it.
+  const ownColumns = (profile.printColumns ?? []).filter((column) => column.label.trim() && (column.source === "entered" || draft.customHours?.[column.slot]))
+  function setOwnHours(slot: CustomColumnSlot, raw: string) {
+    const hours = normalizeHours(raw)
+    if (hours === null) return
+    const next = { ...draft.customHours }
+    if (hours) next[slot] = hours
+    else delete next[slot]
+    set("customHours", Object.keys(next).length ? next : undefined)
   }
 
   function setPassenger(index: number, value: string) {
@@ -343,6 +354,7 @@ export function FlightFormModal({ aircraft, flights, profile, initial, initialDr
           <Field label="Approaches"><Input type="number" inputMode="numeric" step="1" min="0" value={draft.approaches || ""} onChange={(e) => setNumber("approaches", e.target.value)} placeholder="0"/></Field>
           <Field label="Holds"><Input type="number" inputMode="numeric" step="1" min="0" value={draft.holds || ""} onChange={(e) => setNumber("holds", e.target.value)} placeholder="0"/></Field>
         </div>
+        {!device && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4"><Field label="VFR or IFR"><Select value={draft.flightRules ?? ""} onChange={(e) => set("flightRules", e.target.value as FlightDraft["flightRules"])}><option value="">Not recorded</option><option>VFR</option><option>IFR</option></Select></Field></div>}
         {draft.approaches > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{Array.from({ length: Math.min(draft.approaches, MAX_TYPED_APPROACHES) }, (_, index) => { const value = draft.approachTypes?.[index] ?? ""; return <Field key={index} label={`Approach ${index + 1} type`}><Select value={value} onChange={(e) => setApproachType(index, e.target.value)}><option value="">Not recorded</option>{value && !(APPROACH_TYPES as readonly string[]).includes(value) && <option>{value}</option>}{APPROACH_TYPES.map((type) => <option key={type}>{type}</option>)}</Select></Field> })}</div>}
       </section>
 
@@ -375,6 +387,8 @@ export function FlightFormModal({ aircraft, flights, profile, initial, initialDr
           </div>
         </div>
       )}
+
+      {ownColumns.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{ownColumns.map(({ slot, label }) => <Field key={slot} label={`${label} (hrs)`}><Input type="number" step="0.1" min="0" value={draft.customHours?.[slot] || ""} onChange={(e) => setOwnHours(slot, e.target.value)} placeholder="0"/></Field>)}</div>}
 
       <Field label="Remarks" className="mt-3">
         <Input

@@ -3,21 +3,21 @@ import { BarChart3, ChevronDown, ChevronUp, Printer } from "lucide-react";
 import type { Aircraft, Flight, PilotProfile } from "../types";
 import {
   calculateFlightTotals,
-  creditedTimes,
   describeDuration,
   computeMonthlyFlying,
   type DateRangePreset,
   type TotalsGroup,
 } from "../lib/flightTotals";
-import { describeApproaches } from "../lib/approaches";
 import { formatHours } from "../lib/calc";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Card";
+import { PrintLogbookView } from "./print/PrintLogbookView";
 
 interface Props {
   flights: Flight[];
   aircraft: Aircraft[];
   profile: PilotProfile;
+  onUpdateProfile: (patch: Partial<PilotProfile>) => void;
   onReviewFlight: (flight: Flight, suggestion?: string) => void;
 }
 const RANGE_OPTIONS: Array<[DateRangePreset, string]> = [
@@ -36,11 +36,13 @@ export function ReportsView({
   flights,
   aircraft,
   profile,
+  onUpdateProfile,
   onReviewFlight,
 }: Props) {
   const [preset, setPreset] = useState<DateRangePreset>("all");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [printing, setPrinting] = useState(false);
   const aircraftById = useMemo(
     () => new Map(aircraft.map((item) => [item.id, item])),
     [aircraft],
@@ -54,7 +56,6 @@ export function ReportsView({
     [flights, aircraftById, preset, start, end],
   );
   const flightById = useMemo(() => new Map(flights.map((flight) => [flight.id, flight])), [flights]);
-  const reportFlightIds = useMemo(() => new Set(report.flightIds), [report.flightIds]);
   const t = report.totals;
   const renderFlights = (ids: string[]) => (
     <ul className="max-h-80 space-y-2 overflow-auto">
@@ -86,6 +87,18 @@ export function ReportsView({
         ))}
     </ul>
   );
+  if (printing)
+    return (
+      <PrintLogbookView
+        flights={flights}
+        aircraftById={aircraftById}
+        profile={profile}
+        range={report.range}
+        onUpdateProfile={onUpdateProfile}
+        onReviewFlight={onReviewFlight}
+        onClose={() => setPrinting(false)}
+      />
+    );
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -96,8 +109,8 @@ export function ReportsView({
             same totals engine.
           </p>
         </div>
-        <Button onClick={() => window.print()}>
-          <Printer size={15} /> Print logbook / save PDF
+        <Button onClick={() => setPrinting(true)}>
+          <Printer size={15} /> Print logbook
         </Button>
       </div>
       <Card className="p-4">
@@ -228,132 +241,6 @@ export function ReportsView({
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-      <section className="print-logbook">
-        <div className="mb-3 flex justify-between border-b border-black pb-2 text-black">
-          <div>
-            <h2 className="text-lg font-bold">Personal Pilot Logbook</h2>
-            <p>
-              {profile.pilotName || "Pilot"} · {report.range.label}
-            </p>
-          </div>
-          <p className="text-right text-xs">
-            Generated {new Date().toLocaleDateString()}
-            <br />
-            Verify against original records and applicable CARs.
-          </p>
-        </div>
-        <table className="w-full border-collapse text-[9px] text-black">
-          <thead>
-            <tr>
-              {[
-                "Date",
-                "Aircraft",
-                "Route",
-                "Total",
-                "PIC",
-                "Co-pilot",
-                "Dual",
-                "Instr",
-                "XC",
-                "Night",
-                "Inst",
-                "T/O",
-                "Ldg",
-                "App",
-                "Remarks",
-              ].map((label) => (
-                <th key={label} className="border border-black p-1">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {flights
-            .filter((flight) => reportFlightIds.has(flight.id))
-              .sort((a, b) => a.date.localeCompare(b.date))
-              .map((flight) => (
-                <tr key={flight.id}>
-                  <td className="border border-black p-1">{flight.date}</td>
-                  <td className="border border-black p-1">
-                    {aircraftById.get(flight.aircraftId)?.tailNumber ??
-                      flight.sourceAircraftText ??
-                      "Unknown"}
-                  </td>
-                  <td className="border border-black p-1">
-                    {flight.from}–{flight.to}
-                  </td>
-                  {[
-                    creditedTimes(flight).totalTime,
-                    creditedTimes(flight).pic,
-                    creditedTimes(flight).sic,
-                    creditedTimes(flight).dualReceived,
-                    creditedTimes(flight).dualGiven,
-                    creditedTimes(flight).crossCountry,
-                    flight.night,
-                    flight.actualInstrument + flight.simulatedInstrument,
-                    (flight.dayTakeoffs ?? flight.dayLandings) +
-                      (flight.nightTakeoffs ?? flight.nightLandings),
-                    flight.dayLandings + flight.nightLandings,
-                  ].map((value, index) => (
-                    <td
-                      key={index}
-                      className="border border-black p-1 text-right"
-                    >
-                      {value || ""}
-                    </td>
-                  ))}
-                  <td className="border border-black p-1">
-                    {describeApproaches(flight.approaches, flight.approachTypes)}
-                  </td>
-                  <td className="max-w-48 border border-black p-1">
-                    {flight.simTime > 0 &&
-                      `Simulator ${formatHours(flight.simTime)} h. `}
-                    {flight.remarks}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th className="border border-black p-1 text-left" colSpan={3}>
-                Cumulative totals
-              </th>
-              <th className="border border-black p-1">
-                {formatHours(t.totalTime)}
-              </th>
-              <th className="border border-black p-1">{formatHours(t.pic)}</th>
-              <th className="border border-black p-1">{formatHours(t.sic)}</th>
-              <th className="border border-black p-1">
-                {formatHours(t.dualReceived)}
-              </th>
-              <th className="border border-black p-1">
-                {formatHours(t.dualGiven)}
-              </th>
-              <th className="border border-black p-1">
-                {formatHours(t.crossCountry)}
-              </th>
-              <th className="border border-black p-1">
-                {formatHours(t.night)}
-              </th>
-              <th className="border border-black p-1">
-                {formatHours(t.instrument)}
-              </th>
-              <th className="border border-black p-1" colSpan={2}></th>
-              <th className="border border-black p-1 text-left">
-                {t.approaches || ""}
-              </th>
-              <th className="border border-black p-1"></th>
-            </tr>
-          </tfoot>
-        </table>
-        <div className="mt-8 grid grid-cols-2 gap-12 text-sm text-black">
-          <div className="border-t border-black pt-1">Pilot signature</div>
-          <div className="border-t border-black pt-1">
-            Certification / date, when required
-          </div>
         </div>
       </section>
       <p className="text-xs text-[var(--text-muted)]">

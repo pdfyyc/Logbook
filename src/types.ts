@@ -52,6 +52,10 @@ export interface Flight {
   simTime: number;
   remarks: string;
   sourceAircraftText?: string;
+  /** Whether the flight was VFR or IFR. "" or missing = not recorded. */
+  flightRules?: "VFR" | "IFR" | "";
+  /** Hours typed for the pilot's own printed columns, by column slot. */
+  customHours?: Partial<Record<CustomColumnSlot, number>>;
   /** The pilot's capacity for this flight. This never determines credited
    * time by itself; the numeric logging fields remain authoritative. */
   myRole?:
@@ -200,6 +204,17 @@ export type QualificationDraft = Omit<Qualification, "id">;
  *  pilot. "" = not recorded, so privileges must not be assumed. */
 export type LicenceHeld = "" | "student-permit" | "licence" | "other-permit";
 
+export type CustomColumnSlot = "c1" | "c2" | "c3";
+
+/** One of the three columns a pilot can name in the printed logbook.
+ *  "blank" prints empty for handwriting, "entered" uses the hours typed on
+ *  each flight, and the others follow hours already in the flight record. */
+export interface PrintColumn {
+  slot: CustomColumnSlot;
+  source: "blank" | "instructor" | "solo" | "entered";
+  label: string;
+}
+
 export interface PilotProfile {
   pilotName: string;
   /** First-time setup was finished or skipped, so it never shows again. */
@@ -224,6 +239,7 @@ export interface PilotProfile {
   /** IDs of licence/rating templates (see lib/licenseRequirements.ts) whose
    *  progress-toward-completion the student wants tracked. */
   trackedLicenseGoals: string[];
+  printColumns?: PrintColumn[];
 }
 
 export const defaultPilotProfile: PilotProfile = {

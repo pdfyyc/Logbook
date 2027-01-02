@@ -101,6 +101,8 @@ export const IMPORT_COLUMNS: ImportColumnDefinition[] = [
   { key: "approaches", label: "Approaches" },
   { key: "approachTypes", label: "Approach types" },
   { key: "holds", label: "Holds" },
+  { key: "flightRules", label: "VFR or IFR" },
+  { key: "customHours", label: "Custom hours" },
   { key: "remarks", label: "Remarks" },
   { key: "legalPicName", label: "Legal PIC" },
   { key: "primaryCrewName", label: "Co-pilot / student / other crew" },
@@ -155,6 +157,8 @@ const aliases: Record<ImportDestination, string[]> = {
   approaches: ["approaches", "instrument approaches"],
   approachTypes: ["approach types", "approach type"],
   holds: ["holds"],
+  flightRules: ["flight rules", "vfr or ifr", "vfr/ifr"],
+  customHours: ["custom hours"],
   remarks: ["remarks", "notes", "comments"],
   myRole: ["my role", "role"],
   legalPicName: ["legal pic", "pic name", "pilot in command name"],
@@ -447,6 +451,23 @@ function parseApproachTypes(value: string, count: number) {
   }
   return normalizeApproachTypes(types, count);
 }
+function flightRules(value: string): FlightDraft["flightRules"] {
+  const rules = value.trim().toUpperCase();
+  return rules === "VFR" || rules === "IFR" ? rules : undefined;
+}
+/** Reads this app's own export only; anything else is left out. */
+function parseCustomHours(value: string): FlightDraft["customHours"] {
+  if (!value.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    const kept = (["c1", "c2", "c3"] as const)
+      .map((slot) => [slot, normalizeHours(parsed[slot] ?? 0)] as const)
+      .filter(([, hours]) => hours);
+    return kept.length ? Object.fromEntries(kept) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function passengers(value: string): string[] {
   if (!value.trim()) return [];
   try {
@@ -568,6 +589,8 @@ function parseRow(
       values.approaches ?? 0,
     ),
     holds: values.holds ?? 0,
+    flightRules: flightRules(sourceValue(row, mappings, constants, "flightRules")),
+    customHours: parseCustomHours(sourceValue(row, mappings, constants, "customHours")),
     remarks: sourceValue(row, mappings, constants, "remarks").trim(),
     sourceAircraftText:
       sourceValue(row, mappings, constants, "sourceAircraftText").trim() ||

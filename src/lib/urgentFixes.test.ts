@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Aircraft, Flight, FlightDraft, PilotProfile } from "../types"
 import { defaultPilotProfile } from "../types"
-import { describeApproaches, normalizeApproachTypes } from "./approaches"
+import { describeApproachTypes, normalizeApproachTypes } from "./approaches"
 import { computeCarsCurrency } from "./calc"
 import { flightsToCsv } from "./csv"
 import { localCalendarDay, localIsoDate } from "./dates"
@@ -104,8 +104,8 @@ describe("approach types", () => {
     expect(normalizeApproachTypes(["ILS", "", "LPV"], 2)).toEqual(["ILS"])
     expect(normalizeApproachTypes(["", "LPV"], 2)).toEqual(["", "LPV"])
     expect(normalizeApproachTypes(undefined, 2)).toBeUndefined()
-    expect(describeApproaches(3, ["ILS", "ILS", "LPV"])).toBe("3 (2 ILS, LPV)")
-    expect(describeApproaches(2)).toBe("2")
+    expect(describeApproachTypes(3, ["ILS", "ILS", "LPV"])).toBe("2 ILS, LPV")
+    expect(describeApproachTypes(2)).toBe("")
   })
   it("survives a CSV export and import", () => {
     const csv = flightsToCsv([flight("1", { totalTime: 1, dayTime: 1, approaches: 2, approachTypes: ["", "LPV"] })], [aircraft])

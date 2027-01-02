@@ -74,10 +74,6 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-.print-logbook {
-  display: none;
-}
-
 @media print {
   @page {
     size: landscape;
@@ -121,20 +117,8 @@ input[type="number"] {
     display: none !important;
   }
   /* Must outrank the rule above, which hides everything else on the page. */
-  main > div:has(.print-logbook) > .print-logbook {
+  main > div:has(.print-logbook) > .print-preview {
     display: block !important;
-  }
-  .print-logbook table {
-    break-inside: auto;
-  }
-  .print-logbook thead {
-    display: table-header-group;
-  }
-  .print-logbook tfoot {
-    /* These are totals for the whole range, so print them once at the end. */
-    display: table-row-group;
-  }
-  .print-logbook tr {
-    break-inside: avoid;
+    margin: 0 !important;
   }
 }

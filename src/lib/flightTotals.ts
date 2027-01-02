@@ -227,7 +227,7 @@ export function addFlightToTotals(
   return target;
 }
 
-function categoryFor(aircraft?: Aircraft): [ExperienceCategory, string] {
+export function categoryFor(aircraft?: Aircraft): [ExperienceCategory, string] {
   if (!aircraft) return ["unknown-unresolved", "Unknown / unresolved"];
   if (aircraft.recordKind === "simulator" || aircraft.recordKind === "ftd")
     return ["simulator-ftd", "Simulator / FTD"];

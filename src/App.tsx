@@ -229,6 +229,7 @@ export default function App() {
             flights={store.flights}
             aircraft={store.aircraft}
             profile={store.profile}
+            onUpdateProfile={store.updateProfile}
             onReviewFlight={(flight, suggestion) =>
               setFlightModal({ editing: flight, reviewSuggestion: suggestion })
             }

@@ -34,6 +34,10 @@ export function validateFlightNumbers(flight: Partial<FlightDraft>): string[] {
   for (const key of hourKeys) if (normalizeHours(flight[key] ?? 0) === null) errors.push(`${key} must be a finite number from 0 to ${MAX_FLIGHT_HOURS} with at most ${HOURS_DECIMALS} decimal place.`)
   for (const key of countKeys) if (normalizeCount(flight[key] ?? 0) === null) errors.push(`${key} must be a non-negative whole number.`)
   const total = normalizeHours(flight.totalTime ?? 0) ?? 0
+  for (const value of Object.values(flight.customHours ?? {})) {
+    const hours = normalizeHours(value ?? 0)
+    if (hours === null || hours > total) errors.push("Hours in your own columns cannot exceed total time.")
+  }
   const night = normalizeHours(flight.night ?? 0) ?? 0
   const simulator = normalizeHours(flight.simTime ?? 0) ?? 0
   const day = normalizeHours(flight.dayTime ?? deriveDayTime(total, night, simulator)) ?? 0
